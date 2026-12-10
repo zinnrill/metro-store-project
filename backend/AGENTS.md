@@ -1,0 +1,3 @@
+# Metro Store v3 development instructions
+Read docs/v3/README.md and project-scope.md, schema, dictionary, business rules, workflow, decision register and API docs before coding. V2 historical only. V3 is draft; do not implement migrations or affected features until approved. Never invent unresolved decisions.
+A: shared foundation/schema/auth/user/marketplace/KTM. B: Need It/chat/offers/COD/deals/notifications/moderation. Both test integration. Laravel 12, MySQL 8.4, Sanctum, /api/v1; Reverb/FCM proposed. Branch from main, focused PR, peer review, no force push or secrets. Do not overwrite teammates. Verify auth, participant access, atomic reservations and dual confirmation. Report actual tests and blockers. No auction, cart, gateway, shipping or biometrics.
