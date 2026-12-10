@@ -1,0 +1,4 @@
+# Decision register
+Approved by user: 12 decisions in project-scope.md.
+Proposed: signed integer IDR API (decimal storage with whole-rupiah validation); string IDs; Bearer for mobile and web pending security review; authenticated pending marketplace browse only; 5 listing and 5 need images max; one active deal per context; reserve on accepted COD; closed chat read-only; no edit/delete; FCM/Reverb; main-based feature branches; A owns KTM, B moderation.
+Open blockers: Microsoft tenant, email domain/eligibility, retention, privacy fields, reschedule/cancellation/no-show, moderation during deal, terms version source, push credentials, frontend auth strategy, exact enums and upload constraints. Team review and Figma comparison pending. No runtime tests performed.
