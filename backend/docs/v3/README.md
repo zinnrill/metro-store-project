@@ -1,2 +1,0 @@
-# V3 draft review
-Scope: project-scope.md. Schema: database/schema.sql. Dictionary: database/data-dictionary.md. Rules and workflow: design/. API: api/. V2 files remain unchanged in backend/docs/database and backend/docs/AGENTS (1).md as historical references. Do not implement conflicting v2 rules. No migrations until team approval and MySQL validation. SQL is canonical draft; drawDB JSON/PNG pending import validation.
