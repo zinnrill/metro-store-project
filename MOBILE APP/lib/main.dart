@@ -10,7 +10,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final app = AppState();
   await app.restore();
-  if (app.user != null) app.refresh();
   runApp(ChangeNotifierProvider.value(value: app, child: const MetroStoreApp()));
 }
 
