@@ -3,11 +3,11 @@ import 'dart:typed_data';
 class Listing {
   Listing({required this.id, required this.title, required this.price, required this.category,
       required this.isService, required this.seller, required this.major, required this.description,
-      this.condition, this.serviceTerms, this.image, this.imageUrl, this.photo, this.mine = false});
+      this.condition, this.serviceTerms, this.image, this.photo, this.mine = false});
   final String id, title, category, seller, major, description;
   final int price;
   final bool isService, mine;
-  final String? condition, serviceTerms, image, imageUrl;
+  final String? condition, serviceTerms, image;
   final Uint8List? photo;
   bool sold = false;
   DateTime posted = DateTime.now();

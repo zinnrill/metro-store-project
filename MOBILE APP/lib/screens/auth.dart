@@ -8,20 +8,9 @@ import '../widgets.dart';
 import 'browse.dart';
 
 Future<void> _enter(BuildContext context, User user, {required bool isNew}) async {
-  final app = context.read<AppState>();
   final navigator = Navigator.of(context);
-  final messenger = ScaffoldMessenger.of(context);
-  showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()));
-  try {
-    await app.signIn(user, isNew: isNew);
-    navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
-  } catch (_) {
-    navigator.pop();
-    messenger.showSnackBar(const SnackBar(content: Text('Gagal terhubung ke server. Coba lagi.')));
-  }
+  await context.read<AppState>().signIn(user, isNew: isNew);
+  navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
 }
 
 class LobbyScreen extends StatelessWidget {
@@ -102,18 +91,25 @@ AppBar _backBar() => AppBar(
     backgroundColor: pale, surfaceTintColor: Colors.transparent, scrolledUnderElevation: 0, toolbarHeight: 40);
 
 class _Field extends StatelessWidget {
-  const _Field(this.label, this.controller, {this.hint, this.keyboard});
+  const _Field(this.label, this.controller, {this.hint, this.keyboard, this.obscure = false});
   final String label;
   final TextEditingController controller;
   final String? hint;
   final TextInputType? keyboard;
+  final bool obscure;
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: bold(12)),
           const SizedBox(height: 6),
-          TextField(controller: controller, keyboardType: keyboard, decoration: InputDecoration(hintText: hint)),
+          TextField(
+              controller: controller,
+              keyboardType: keyboard,
+              obscureText: obscure,
+              autocorrect: !obscure,
+              enableSuggestions: !obscure,
+              decoration: InputDecoration(hintText: hint)),
         ]),
       );
 }
@@ -130,6 +126,8 @@ List<Widget> _providers(BuildContext context) => [
     ];
 
 bool _validEmail(String s) => s.trim().contains('@') && s.trim().contains('.');
+
+const _minPassword = 8;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -172,11 +170,11 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterState extends State<RegisterScreen> {
   final name = TextEditingController(), nim = TextEditingController(), email = TextEditingController(),
-      search = TextEditingController(), other = TextEditingController(), experience = TextEditingController(),
+      password = TextEditingController(), search = TextEditingController(), other = TextEditingController(), experience = TextEditingController(),
       note = TextEditingController();
   int step = 0;
   String? ktm, faculty, program;
-  bool face = false, useOther = false, none = false, agree1 = false, agree2 = false;
+  bool useOther = false, none = false, agree1 = false, agree2 = false;
   final chosen = <String>{};
   final experiences = <String>[];
 
@@ -192,9 +190,10 @@ class _RegisterState extends State<RegisterScreen> {
   List<String> get orgs => none ? [] : [...chosen, if (useOther && other.text.trim().isNotEmpty) other.text.trim()];
 
   void next() {
-    if (step == 0 && (name.text.trim().isEmpty || nim.text.trim().isEmpty || !_validEmail(email.text) || ktm == null || !face)) {
-      return toast(context, 'Lengkapi identitas, foto KTM, dan pindai wajah.');
+    if (step == 0 && (name.text.trim().isEmpty || nim.text.trim().isEmpty || !_validEmail(email.text) || ktm == null || password.text.isEmpty)) {
+      return toast(context, 'Lengkapi identitas, foto KTM, dan password.');
     }
+    if (step == 0 && password.text.length < _minPassword) return toast(context, 'Password minimal $_minPassword karakter.');
     if (step == 1 && program == null) return toast(context, 'Pilih fakultas dan program studi.');
     if (step == 2 && !none && orgs.isEmpty) return toast(context, 'Pilih organisasi atau "Tidak mengikuti".');
     setState(() => step++);
@@ -225,8 +224,8 @@ class _RegisterState extends State<RegisterScreen> {
         Text('Unggah atau foto KTM (JPG/PNG, maks. 5 MB)', style: bold(12)),
         const SizedBox(height: 6),
         FileField(name: ktm, onTap: pickKtm),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: () => setState(() => face = true), icon: Icon(face ? Icons.check_circle : Icons.check), label: Text(face ? 'Wajah terpindai (simulasi)' : 'Pindai wajah (simulasi)')),
+        const SizedBox(height: 12),
+        _Field('Password', password, hint: 'Masukkan password (minimal $_minPassword karakter)', keyboard: TextInputType.visiblePassword, obscure: true),
       ];
 
   List<Widget> study() {

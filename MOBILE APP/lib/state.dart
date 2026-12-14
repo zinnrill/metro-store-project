@@ -2,24 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'api.dart';
 import 'data.dart';
 import 'rules.dart';
 
 /// Sesi, profil, dan favorit disimpan di HP. Chat dan iklan baru masih di memori.
 class AppState extends ChangeNotifier {
   User? user;
-  String? token;
-  List<Listing> listings = _initialListings();
-  List<NeedRequest> needs = _initialNeeds();
+  List<Listing> listings = seedListings();
+  List<NeedRequest> needs = seedNeeds();
   final conversations = <Conversation>[];
   final notices = <Notice>[];
   final saved = <String>{};
-  bool loading = false;
-  String? loadError;
-
-  static List<Listing> _initialListings() => Api.enabled ? <Listing>[] : seedListings();
-  static List<NeedRequest> _initialNeeds() => Api.enabled ? <NeedRequest>[] : seedNeeds();
 
   int get unread => notices.where((n) => !n.read).length;
 
@@ -29,12 +22,10 @@ class AppState extends ChangeNotifier {
     final raw = prefs.getString('user');
     if (raw == null || !(prefs.getBool('loggedIn') ?? false)) return;
     user = User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    token = prefs.getString('token');
     saved.addAll(prefs.getStringList('saved') ?? []);
   }
 
   Future<void> signIn(User u, {required bool isNew}) async {
-    if (Api.enabled) token = await Api.authenticate(u, isNew: isNew);
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('user');
     final old = raw == null ? null : User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -49,51 +40,18 @@ class AppState extends ChangeNotifier {
     }
     await prefs.setString('user', jsonEncode(user!.toJson()));
     await prefs.setBool('loggedIn', true);
-    if (token == null) {
-      await prefs.remove('token');
-    } else {
-      await prefs.setString('token', token!);
-    }
     notifyListeners();
-    refresh();
   }
 
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('loggedIn', false);
-    await prefs.remove('token');
-    if (Api.enabled && token != null) {
-      try {
-        await Api.logout(token!);
-      } catch (_) {
-        // Sesi lokal tetap dihapus walau server tidak terjangkau.
-      }
-    }
-    token = null;
     user = null;
     conversations.clear();
     notices.clear();
     saved.clear();
-    listings = _initialListings();
-    needs = _initialNeeds();
-    loadError = null;
-    notifyListeners();
-  }
-
-  Future<void> refresh() async {
-    if (!Api.enabled) return;
-    loading = true;
-    loadError = null;
-    notifyListeners();
-    try {
-      final newListings = await Api.listings(token);
-      final newNeeds = await Api.needs(token);
-      listings = [...listings.where((l) => l.mine), ...newListings];
-      needs = [...needs.where((n) => n.mine), ...newNeeds];
-    } catch (_) {
-      loadError = 'Gagal memuat data. Periksa koneksi lalu coba lagi.';
-    }
-    loading = false;
+    listings = seedListings();
+    needs = seedNeeds();
     notifyListeners();
   }
 

@@ -29,7 +29,7 @@ class ListingCard extends StatelessWidget {
       onTap: () => push(context, ListingDetail(item)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Stack(children: [
-          Photo(asset: item.image, url: item.imageUrl, bytes: item.photo),
+          Photo(asset: item.image, bytes: item.photo),
           if (!own)
             Positioned(
               top: 6,
@@ -198,7 +198,6 @@ class _HomeState extends State<HomeScreen> {
           'Buat Permintaan', () => push(context, const PostForm(isNeed: true))),
       Text('Rekomendasi untuk Kamu', style: bold(17)),
       const SizedBox(height: 12),
-      ...loadState(app),
       TwoColumns([for (final l in picks) ListingCard(l)]),
     ]);
   }
@@ -274,8 +273,7 @@ class _MarketState extends State<MarketScreen> {
         drop(sort, ['Terbaru', 'Termurah', 'Termahal'], (v) => sort = v),
       ]),
       const SizedBox(height: 14),
-      ...loadState(app),
-      if (items.isEmpty && !app.loading) const Text('Tidak ada hasil.'),
+      if (items.isEmpty) const Text('Tidak ada hasil.'),
       TwoColumns([for (final l in items) ListingCard(l)]),
     ]);
   }
@@ -318,7 +316,6 @@ class _NeedState extends State<NeedScreen> {
       const SizedBox(height: 10),
       typeFilter(type, (v) => setState(() => type = v)),
       const SizedBox(height: 14),
-      ...loadState(app),
       TwoColumns([for (final n in items) NeedCard(n)]),
     ]);
   }
@@ -347,7 +344,7 @@ class ListingDetail extends StatelessWidget {
       const SizedBox(height: 10),
       ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Photo(asset: item.image, url: item.imageUrl, bytes: item.photo, ratio: 1.58)),
+          child: Photo(asset: item.image, bytes: item.photo, ratio: 1.58)),
       const SizedBox(height: 14),
       Text(item.title, style: bold(20)),
       const SizedBox(height: 6),
