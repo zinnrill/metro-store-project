@@ -146,18 +146,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeState extends State<HomeScreen> {
   final search = TextEditingController();
 
-  Widget feature(IconData icon, String title, String body, String link, VoidCallback onTap) =>
-      Panel(onTap: onTap, children: [
-        Row(children: [
-          Icon(icon, size: 18, color: green),
-          const SizedBox(width: 8),
-          Text(title, style: bold(16, green)),
+  /// Kartu menu setengah lebar: hanya ikon dan judul.
+  Widget feature(IconData icon, String title, VoidCallback onTap) => Expanded(
+        child: Panel(onTap: onTap, children: [
+          Center(child: Icon(icon, size: 26, color: green)),
+          const SizedBox(height: 8),
+          Center(child: Text(title, style: bold(16, green))),
         ]),
-        const SizedBox(height: 8),
-        Text(body, style: grey(13)),
-        const SizedBox(height: 10),
-        Text(link, style: bold(13, green)),
-      ]);
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -190,12 +186,11 @@ class _HomeState extends State<HomeScreen> {
           ),
         ]),
       ]),
-      feature(Icons.shopping_bag_outlined, 'Marketplace',
-          'Jual barang bekas atau tawarkan jasamu, dan beli dari sesama mahasiswa. Harga bisa dinego sampai sepakat.',
-          'Lihat Marketplace', () => push(context, const MarketScreen())),
-      feature(Icons.search, 'Need It',
-          'Butuh sesuatu tapi belum ketemu? Pasang kebutuhan dan anggaran acuan, lalu penjual yang datang menawarkan. Anggaran hanya acuan, penawaran boleh lebih tinggi.',
-          'Buat Permintaan', () => push(context, const PostForm(isNeed: true))),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        feature(Icons.shopping_bag_outlined, 'Marketplace', () => push(context, const MarketScreen())),
+        const SizedBox(width: 10),
+        feature(Icons.search, 'Need It', () => push(context, const NeedScreen())),
+      ]),
       Text('Rekomendasi untuk Kamu', style: bold(17)),
       const SizedBox(height: 12),
       TwoColumns([for (final l in picks) ListingCard(l)]),
