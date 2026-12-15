@@ -1,7 +1,7 @@
 # Metro Store (Flutter, Android)
 
 Marketplace mahasiswa Universitas Andalas.
-**Status: belum dikompilasi atau dijalankan.** Aplikasi berjalan sepenuhnya lokal (tanpa API/Back-End): data contoh ada di lib/data.dart, sesi dan favorit disimpan di HP.
+**Status: belum dikompilasi atau dijalankan.** Secara bawaan aplikasi berjalan lokal: data contoh ada di lib/data.dart. Sambungan ke Back-End ada di lib/api.dart dan baru aktif bila dijalankan dengan `--dart-define=API_URL=https://alamat-server/api` (tahap awal: akun, iklan, kebutuhan, favorit; chat, penawaran, COD, dan notifikasi masih lokal sampai keputusan tim). Sesi, favorit, iklan, chat, jadwal COD, dan notifikasi disimpan di HP (foto iklan yang diunggah tidak ikut disimpan). Logout menghapus semuanya dan mengembalikan data contoh.
 
 ## Menjalankan (Flutter 3.35 atau lebih baru)
 Buka folder ini di VS Code (folder yang berisi pubspec.yaml), lalu di terminal:
@@ -31,7 +31,7 @@ Foto produk ada di assets/images/ (ganti dengan nama file yang sama bila perlu).
 ## Catatan
 - Pada emulator, simpan satu gambar di galeri dulu: Daftar tahap 1 mewajibkan foto KTM.
 - Daftar tahap 1 juga mewajibkan Password (minimal 8 karakter, kolom di bawah foto KTM). Tidak ada pindai wajah.
-  Password hanya diperiksa di layar dan tidak disimpan atau dikirim ke mana pun; layar Login belum memintanya.
+  Password hanya diperiksa di layar (minimal 8 karakter) dan tidak disimpan atau dikirim ke mana pun. Layar Login juga meminta password dengan aturan yang sama.
 - Lokasi COD dari daftar kampus langsung disetujui lawan (simulasi). Lokasi yang diketik sendiri
   memunculkan kartu Setuju / Ajukan alternatif / Tolak.
 - Peta COD berupa gambar ilustrasi; menekannya membuka Google Maps.

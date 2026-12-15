@@ -11,6 +11,41 @@ class Listing {
   final Uint8List? photo;
   bool sold = false;
   DateTime posted = DateTime.now();
+
+  // Foto yang diunggah tidak ikut disimpan (terlalu besar untuk penyimpanan HP).
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'price': price,
+        'category': category,
+        'isService': isService,
+        'seller': seller,
+        'major': major,
+        'description': description,
+        'condition': condition,
+        'serviceTerms': serviceTerms,
+        'image': image,
+        'mine': mine,
+        'sold': sold,
+        'posted': posted.toIso8601String(),
+      };
+
+  factory Listing.fromJson(Map<String, dynamic> j) => Listing(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        price: j['price'] as int,
+        category: j['category'] as String,
+        isService: j['isService'] as bool,
+        seller: j['seller'] as String,
+        major: j['major'] as String,
+        description: j['description'] as String,
+        condition: j['condition'] as String?,
+        serviceTerms: j['serviceTerms'] as String?,
+        image: j['image'] as String?,
+        mine: j['mine'] as bool,
+      )
+        ..sold = j['sold'] as bool
+        ..posted = DateTime.parse(j['posted'] as String);
 }
 
 class NeedRequest {
@@ -27,6 +62,44 @@ class NeedRequest {
   final Uint8List? photo;
   bool fulfilled = false;
   int offerCount = 0;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'budget': budget,
+        'category': category,
+        'isService': isService,
+        'requester': requester,
+        'major': major,
+        'description': description,
+        'deadline': deadline.toIso8601String(),
+        'neededAt': neededAt?.toIso8601String(),
+        'serviceType': serviceType,
+        'duration': duration,
+        'image': image,
+        'mine': mine,
+        'fulfilled': fulfilled,
+        'offerCount': offerCount,
+      };
+
+  factory NeedRequest.fromJson(Map<String, dynamic> j) => NeedRequest(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        budget: j['budget'] as int,
+        category: j['category'] as String,
+        isService: j['isService'] as bool,
+        requester: j['requester'] as String,
+        major: j['major'] as String,
+        description: j['description'] as String,
+        deadline: DateTime.parse(j['deadline'] as String),
+        neededAt: DateTime.tryParse(j['neededAt'] as String? ?? ''),
+        serviceType: j['serviceType'] as String?,
+        duration: j['duration'] as String?,
+        image: j['image'] as String?,
+        mine: j['mine'] as bool,
+      )
+        ..fulfilled = j['fulfilled'] as bool
+        ..offerCount = j['offerCount'] as int;
 }
 
 enum MsgType { text, system, offer, cod }
@@ -35,7 +108,7 @@ enum MsgStatus { pending, accepted, rejected, countered }
 
 class Message {
   Message(this.type, {this.text = '', this.mine = false, this.price, this.cod,
-      this.status = MsgStatus.pending}) : time = DateTime.now();
+      this.status = MsgStatus.pending, DateTime? time}) : time = time ?? DateTime.now();
   final MsgType type;
   final String text;
   final bool mine;
@@ -43,12 +116,37 @@ class Message {
   final Cod? cod;
   final DateTime time;
   MsgStatus status;
+
+  Map<String, dynamic> toJson() => {
+        'type': type.name,
+        'text': text,
+        'mine': mine,
+        'price': price,
+        'cod': cod?.toJson(),
+        'time': time.toIso8601String(),
+        'status': status.name,
+      };
+
+  factory Message.fromJson(Map<String, dynamic> j) => Message(
+        MsgType.values.byName(j['type'] as String),
+        text: j['text'] as String,
+        mine: j['mine'] as bool,
+        price: j['price'] as int?,
+        cod: j['cod'] == null ? null : Cod.fromJson(j['cod'] as Map<String, dynamic>),
+        status: MsgStatus.values.byName(j['status'] as String),
+        time: DateTime.parse(j['time'] as String),
+      );
 }
 
 class Cod {
   Cod(this.place, this.at, this.note);
   final String place, note;
   final DateTime at;
+
+  Map<String, dynamic> toJson() => {'place': place, 'at': at.toIso8601String(), 'note': note};
+
+  factory Cod.fromJson(Map<String, dynamic> j) =>
+      Cod(j['place'] as String, DateTime.parse(j['at'] as String), j['note'] as String);
 }
 
 class Conversation {
@@ -63,13 +161,47 @@ class Conversation {
   int? agreedPrice;
   Cod? agreedCod;
   bool get closed => (listing?.sold ?? false) || (need?.fulfilled ?? false);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'peer': peer,
+        'basePrice': basePrice,
+        'peerIsSeller': peerIsSeller,
+        'listingId': listing?.id,
+        'needId': need?.id,
+        'messages': [for (final m in messages) m.toJson()],
+        'agreedPrice': agreedPrice,
+        'agreedCod': agreedCod?.toJson(),
+      };
+
+  factory Conversation.fromJson(Map<String, dynamic> j, {Listing? listing, NeedRequest? need}) {
+    final c = Conversation(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        peer: j['peer'] as String,
+        basePrice: j['basePrice'] as int,
+        peerIsSeller: j['peerIsSeller'] as bool,
+        listing: listing,
+        need: need);
+    c.messages.addAll([for (final m in j['messages'] as List) Message.fromJson(m as Map<String, dynamic>)]);
+    c.agreedPrice = j['agreedPrice'] as int?;
+    c.agreedCod = j['agreedCod'] == null ? null : Cod.fromJson(j['agreedCod'] as Map<String, dynamic>);
+    return c;
+  }
 }
 
 class Notice {
-  Notice(this.title, this.body) : time = DateTime.now();
+  Notice(this.title, this.body, {DateTime? time}) : time = time ?? DateTime.now();
   final String title, body;
   final DateTime time;
   bool read = false;
+
+  Map<String, dynamic> toJson() => {'title': title, 'body': body, 'time': time.toIso8601String(), 'read': read};
+
+  factory Notice.fromJson(Map<String, dynamic> j) =>
+      Notice(j['title'] as String, j['body'] as String, time: DateTime.parse(j['time'] as String))
+        ..read = j['read'] as bool;
 }
 
 class User {

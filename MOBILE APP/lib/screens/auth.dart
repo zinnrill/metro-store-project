@@ -1,15 +1,22 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../api.dart';
 import '../data.dart';
 import '../state.dart';
 import '../unand_data.dart';
 import '../widgets.dart';
 import 'browse.dart';
 
-Future<void> _enter(BuildContext context, User user, {required bool isNew}) async {
+Future<void> _enter(BuildContext context, User user, {required bool isNew, String? password, Uint8List? ktm}) async {
   final navigator = Navigator.of(context);
-  await context.read<AppState>().signIn(user, isNew: isNew);
+  try {
+    await context.read<AppState>().signIn(user, isNew: isNew, password: password, ktm: ktm);
+  } catch (e) {
+    if (!context.mounted) return;
+    return toast(context, e is ApiException ? e.message : 'Server tidak terjangkau. Coba lagi.');
+  }
   navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
 }
 
@@ -25,11 +32,13 @@ class LobbyScreen extends StatelessWidget {
         ),
       );
 
-  Widget feature(String icon, String title, String body) => Panel(color: const Color(0xFFEFF6EA), padding: 18, children: [
-        emojiTitle(icon, title),
-        const SizedBox(height: 10),
-        Text(body),
-      ]);
+  Widget feature(String icon, String title) => Expanded(
+        child: Panel(color: const Color(0xFFEFF6EA), padding: 18, children: [
+          Center(child: emoji(icon, 30)),
+          const SizedBox(height: 8),
+          Center(child: Text(title, style: bold(16, green))),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -75,10 +84,11 @@ class LobbyScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                   child: Image.asset('assets/images/lobi.png', width: double.infinity, fit: BoxFit.fitWidth)),
             ]),
-            feature('belanja', 'Marketplace',
-                'Jual barang bekas atau tawarkan jasamu, dan beli dari sesama mahasiswa. Harga bisa dinego sampai sepakat.'),
-            feature('cari', 'Need It',
-                'Butuh sesuatu tapi belum ketemu? Pasang kebutuhan dan anggaran acuan, lalu penjual yang datang menawarkan. Anggaran hanya acuan, penawaran boleh lebih tinggi.'),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              feature('belanja', 'Marketplace'),
+              const SizedBox(width: 10),
+              feature('cari', 'Need It'),
+            ]),
           ]),
         ),
       ),
@@ -136,7 +146,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginState extends State<LoginScreen> {
-  final name = TextEditingController(), nim = TextEditingController(), email = TextEditingController();
+  final name = TextEditingController(), nim = TextEditingController(), email = TextEditingController(),
+      password = TextEditingController();
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: _backBar(),
@@ -149,12 +160,14 @@ class _LoginState extends State<LoginScreen> {
           _Field('Nama lengkap', name, hint: 'Masukkan nama lengkap'),
           _Field('NIM', nim, hint: 'Masukkan NIM mahasiswa', keyboard: TextInputType.number),
           _Field('Email mahasiswa', email, hint: 'nama@student.unand.ac.id', keyboard: TextInputType.emailAddress),
+          _Field('Password', password, hint: 'Masukkan password (minimal $_minPassword karakter)', keyboard: TextInputType.visiblePassword, obscure: true),
           FilledButton(
             onPressed: () {
               if (name.text.trim().isEmpty || nim.text.trim().isEmpty || !_validEmail(email.text)) {
                 return toast(context, 'Lengkapi nama, NIM, dan email.');
               }
-              _enter(context, User(name: name.text.trim(), nim: nim.text.trim(), email: email.text.trim()), isNew: false);
+              if (password.text.length < _minPassword) return toast(context, 'Password minimal $_minPassword karakter.');
+              _enter(context, User(name: name.text.trim(), nim: nim.text.trim(), email: email.text.trim()), isNew: false, password: password.text);
             },
             child: const Text('Login'),
           ),
@@ -174,6 +187,7 @@ class _RegisterState extends State<RegisterScreen> {
       note = TextEditingController();
   int step = 0;
   String? ktm, faculty, program;
+  Uint8List? ktmBytes;
   bool useOther = false, none = false, agree1 = false, agree2 = false;
   final chosen = <String>{};
   final experiences = <String>[];
@@ -184,7 +198,12 @@ class _RegisterState extends State<RegisterScreen> {
     final size = await file.length();
     if (!mounted) return;
     if (size > 5 * 1024 * 1024) return toast(context, 'Ukuran maksimal 5 MB.');
-    setState(() => ktm = file.name);
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      ktm = file.name;
+      ktmBytes = bytes;
+    });
   }
 
   List<String> get orgs => none ? [] : [...chosen, if (useOther && other.text.trim().isNotEmpty) other.text.trim()];
@@ -203,7 +222,9 @@ class _RegisterState extends State<RegisterScreen> {
       context,
       User(name: name.text.trim(), nim: nim.text.trim(), email: email.text.trim(), faculty: faculty!, program: program!,
           organizations: orgs, experiences: experiences, note: note.text.trim(), termsAcceptedAt: DateTime.now()),
-      isNew: true);
+      isNew: true,
+      password: password.text,
+      ktm: ktmBytes);
 
   Widget check(String text, bool value, ValueChanged<bool> onChanged, {String? sub, bool strong = false}) => CheckboxListTile(
         dense: true,
