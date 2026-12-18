@@ -35,7 +35,7 @@ class AuthTest extends TestCase
             'organizations' => ['BEM KM UNAND'],
             'experiences' => ['Panitia'],
             'note' => 'Catatan',
-            'terms_accepted_at' => now()->toIso8601String(),
+            'terms_accepted_at' => '2026-12-04T10:00:00+07:00',
             'ktm_photo' => UploadedFile::fake()->image('ktm.jpg'),
         ], $overrides);
     }
@@ -46,14 +46,16 @@ class AuthTest extends TestCase
             ->post('/api/register', $this->registration(['role' => 'admin', 'status' => 'suspended']))
             ->assertCreated()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.user.role', 'student')
-            ->assertJsonPath('data.user.status', 'active')
-            ->assertJsonPath('data.user.verification_status', 'pending')
+            ->assertJsonPath('data.user.terms_accepted_at', '2026-12-04T03:00:00Z')
+            ->assertJsonStructure(['data' => ['user' => ['created_at']]])
             ->assertJsonPath('data.user.program', 'Teknik Mesin')
             ->assertJsonPath('data.user.organizations.0', 'BEM KM UNAND');
         $this->assertNotEmpty($response->json('data.token'));
         $user = User::where('email', 'uji@student.unand.ac.id')->firstOrFail();
         $this->assertTrue(Hash::check('test-password-123', $user->password));
+        $this->assertSame('student', $user->role);
+        $this->assertSame('active', $user->status);
+        $this->assertSame('pending', $user->studentProfile->verification_status);
         $verification = $user->studentProfile->verifications()->firstOrFail();
         Storage::disk('local')->assertExists($verification->ktm_image_path);
         $this->assertStringNotContainsString('ktm_image_path', $response->getContent());
@@ -124,12 +126,13 @@ class AuthTest extends TestCase
         $this->withToken($token)->putJson('/api/me', [
             'name' => 'Nama Baru', 'note' => null, 'organizations' => [], 'role' => 'admin',
         ])->assertOk()->assertJsonPath('data.name', 'Nama Baru')
-            ->assertJsonPath('data.role', 'student')->assertJsonPath('data.organizations', []);
+            ->assertJsonPath('data.organizations', []);
+        $this->assertDatabaseHas('users', ['email' => 'uji@student.unand.ac.id', 'role' => 'student']);
         $this->withToken($token)->putJson('/api/me', ['faculty' => 'Fakultas Teknik (FT)'])
             ->assertUnprocessable()->assertJsonStructure(['errors' => ['program']]);
     }
 
-    public function test_verified_profile_cannot_change_program_without_reverification(): void
+    public function test_verified_profile_can_update_program_according_to_contract(): void
     {
         $token = $this->withHeader('Accept', 'application/json')
             ->post('/api/register', $this->registration())->assertCreated()->json('data.token');
@@ -139,7 +142,7 @@ class AuthTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->putJson('/api/me', [
             'faculty' => 'Fakultas Teknik (FT)', 'program' => 'Teknik Sipil',
-        ])->assertConflict();
-        $this->assertSame('Teknik Mesin', $profile->fresh()->studyProgram->name);
+        ])->assertOk()->assertJsonPath('data.program', 'Teknik Sipil');
+        $this->assertSame('Teknik Sipil', $profile->fresh()->studyProgram->name);
     }
 }

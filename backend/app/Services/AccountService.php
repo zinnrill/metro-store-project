@@ -9,6 +9,7 @@ use App\Models\StudyProgram;
 use App\Models\User;
 use App\Support\Media;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +39,7 @@ class AccountService
                     'study_program_id' => $program->id,
                     'experiences' => $data['experiences'] ?? [],
                     'note' => $data['note'] ?? null,
-                    'terms_accepted_at' => now(),
+                    'terms_accepted_at' => Carbon::parse($data['terms_accepted_at'], 'UTC')->utc(),
                 ]);
                 $profile->verifications()->create(['ktm_image_path' => $path]);
                 $this->syncOrganizations($user, $data['organizations'] ?? []);
@@ -98,9 +99,6 @@ class AccountService
                 $locked->save();
             }
             if ($program !== null && $profile->study_program_id != $program->id) {
-                if ($profile->verification_status === StudentProfile::VERIFICATION_VERIFIED) {
-                    throw new ApiException('Perubahan program studi memerlukan verifikasi ulang.', 409);
-                }
                 $profile->study_program_id = $program->id;
             }
             foreach (['experiences', 'note'] as $key) {

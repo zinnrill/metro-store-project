@@ -24,9 +24,7 @@ class UserResource extends JsonResource
             'experiences' => $profile?->experiences ?? [],
             'note' => $profile?->note ?? '',
             'terms_accepted_at' => Format::iso($profile?->terms_accepted_at),
-            'verification_status' => $profile?->verification_status,
-            'role' => $this->role,
-            'status' => $this->status,
+            'created_at' => Format::iso($this->created_at),
         ];
     }
 }
