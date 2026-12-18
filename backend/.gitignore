@@ -22,3 +22,6 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Fixture lokal pengujian HTTP
+/storage/app/postman-fixture.png
