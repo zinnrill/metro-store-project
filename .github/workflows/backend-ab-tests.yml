@@ -34,12 +34,12 @@ jobs:
           php artisan key:generate --force
       - name: Show registered endpoints
         run: php artisan route:list --path=api
-      - name: Run Foundation, Backend A and Backend B tests
+      - name: Run full Laravel test suite
         env:
           APP_ENV: testing
           DB_CONNECTION: sqlite
           DB_DATABASE: ':memory:'
-        run: php artisan test --filter='FoundationTest|AuthTest|ListingTest|BackendBTest|BackendBConcurrencyTest'
+        run: php artisan test
 
   mysql:
     runs-on: ubuntu-24.04
@@ -79,7 +79,7 @@ jobs:
           php artisan key:generate --force
       - name: Show registered endpoints
         run: php artisan route:list --path=api
-      - name: Run Foundation, Backend A and Backend B tests
+      - name: Run full Laravel test suite
         env:
           APP_ENV: testing
           DB_CONNECTION: mysql
@@ -88,4 +88,4 @@ jobs:
           DB_DATABASE: metro_ci
           DB_USERNAME: root
           DB_PASSWORD: metro_ci_password
-        run: php artisan test --filter='FoundationTest|AuthTest|ListingTest|BackendBTest|BackendBConcurrencyTest'
+        run: php artisan test

@@ -1,10 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\NeedRequestController;
-use App\Http\Middleware\EnsureActiveBackendBAccount;
+use App\Http\Middleware\EnsureActiveAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:sanctum', EnsureActiveBackendBAccount::class])->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function () {
     Route::get('/need-requests', [NeedRequestController::class, 'index']);
     Route::get('/need-requests/{id}', [NeedRequestController::class, 'show'])->whereNumber('id');
     Route::post('/need-requests', [NeedRequestController::class, 'store']);
