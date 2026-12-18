@@ -1,0 +1,2182 @@
+{
+  "info": {
+    "name": "Metro Store — HTTP integration smoke test (32 endpoints)",
+    "description": "Isolated seeded test DB only. Three test actors, dynamic IDs and tokens, photo fixtures and future dates; never run against production.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api"
+    },
+    {
+      "key": "owner_token",
+      "value": ""
+    },
+    {
+      "key": "buyer_token",
+      "value": ""
+    },
+    {
+      "key": "outsider_token",
+      "value": ""
+    },
+    {
+      "key": "listing_id",
+      "value": ""
+    },
+    {
+      "key": "need_id",
+      "value": ""
+    },
+    {
+      "key": "conversation_id",
+      "value": ""
+    },
+    {
+      "key": "offer_id",
+      "value": ""
+    },
+    {
+      "key": "cod_id",
+      "value": ""
+    },
+    {
+      "key": "final_offer_id",
+      "value": ""
+    },
+    {
+      "key": "final_cod_id",
+      "value": ""
+    },
+    {
+      "key": "message_id",
+      "value": ""
+    },
+    {
+      "key": "owner_id",
+      "value": ""
+    },
+    {
+      "key": "buyer_id",
+      "value": ""
+    },
+    {
+      "key": "category_id",
+      "value": ""
+    },
+    {
+      "key": "schedule_at",
+      "value": ""
+    },
+    {
+      "key": "schedule_month",
+      "value": ""
+    },
+    {
+      "key": "deadline",
+      "value": ""
+    },
+    {
+      "key": "listing_photo",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 GET /faculties",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/faculties",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Faculty and study program\", () => { pm.expect(j.data).to.be.an(\"array\").that.is.not.empty; pm.expect(j.data[0].programs).to.be.an(\"array\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 GET /organizations",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/organizations",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Organizations list\", () => { pm.expect(j.data).to.be.an(\"array\").that.is.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 GET /categories",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/categories?type=goods",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Only goods\", () => { pm.expect(j.data).to.be.an(\"array\").that.is.not.empty; pm.expect(j.data.every(x=>x.type===\"goods\")).to.eql(true); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"category_id\", String(j.data.find(x=>x.name===\"Elektronik\").id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 POST /register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/register",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "name",
+              "type": "text",
+              "value": "Postman Owner"
+            },
+            {
+              "key": "nim",
+              "type": "text",
+              "value": "2310952999"
+            },
+            {
+              "key": "email",
+              "type": "text",
+              "value": "postman.owner@metrostore.test"
+            },
+            {
+              "key": "password",
+              "type": "text",
+              "value": "password123"
+            },
+            {
+              "key": "faculty",
+              "type": "text",
+              "value": "Fakultas Teknik (FT)"
+            },
+            {
+              "key": "program",
+              "type": "text",
+              "value": "Teknik Mesin"
+            },
+            {
+              "key": "organizations[0]",
+              "type": "text",
+              "value": "BEM KM UNAND"
+            },
+            {
+              "key": "experiences[0]",
+              "type": "text",
+              "value": "Postman QA"
+            },
+            {
+              "key": "terms_accepted_at",
+              "type": "text",
+              "value": "{{accepted_at}}"
+            },
+            {
+              "key": "ktm_photo",
+              "type": "file",
+              "src": "storage/app/postman-fixture.png"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = new Date(); pm.collectionVariables.set(\"accepted_at\",now.toISOString()); pm.collectionVariables.set(\"deadline\",new Date(now.getTime()+2*86400000).toISOString()); const cod=new Date(now.getTime()+3*86400000); pm.collectionVariables.set(\"schedule_at\",cod.toISOString()); pm.collectionVariables.set(\"schedule_month\",new Date(cod.getTime()+7*3600000).toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Returns user and token; no KTM URL\", () => { pm.expect(j.data.token).to.be.a(\"string\").that.is.not.empty; pm.expect(j.data.user.email).to.eql(\"postman.owner@metrostore.test\"); pm.expect(j.data.user).not.to.have.property(\"ktm_photo\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"owner_token\", String(j.data.token));",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"owner_id\", String(j.data.user.id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 POST /login (buyer)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"pramudya@student.unand.ac.id\",\"password\":\"password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Token\", () => { pm.expect(j.data.token).to.be.a(\"string\").that.is.not.empty; });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"buyer_token\", String(j.data.token));",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"buyer_id\", String(j.data.user.id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 POST /login (outsider)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"fikri@student.unand.ac.id\",\"password\":\"password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"outsider_token\", String(j.data.token));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 GET /me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Correct identity\", () => { pm.expect(String(j.data.id)).to.eql(pm.collectionVariables.get(\"owner_id\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 PUT /me",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman Owner Updated\",\"note\":\"HTTP testing\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Updated profile\", () => { pm.expect(j.data.name).to.eql(\"Postman Owner Updated\"); pm.expect(j.data.note).to.eql(\"HTTP testing\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 POST /listings",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "title",
+              "type": "text",
+              "value": "Postman Calculator"
+            },
+            {
+              "key": "type",
+              "type": "text",
+              "value": "goods"
+            },
+            {
+              "key": "category_id",
+              "type": "text",
+              "value": "{{category_id}}"
+            },
+            {
+              "key": "condition",
+              "type": "text",
+              "value": "Baik"
+            },
+            {
+              "key": "price",
+              "type": "text",
+              "value": "310000"
+            },
+            {
+              "key": "description",
+              "type": "text",
+              "value": "HTTP test listing"
+            },
+            {
+              "key": "photo",
+              "type": "file",
+              "src": "storage/app/postman-fixture.png"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"listing_id\", String(j.data.id));",
+              "pm.test(\"Listing contract\", () => { pm.expect(j.data.price).to.eql(310000); pm.expect(j.data.status).to.eql(\"available\"); pm.expect(j.data.photo_url).to.be.a(\"string\").and.include(\"/storage/\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"listing_photo\", String(j.data.photo_url));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 GET /listings",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings?search=Postman%20Calculator&page=1&per_page=20",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Pagination\", () => { pm.expect(j.data).to.be.an(\"array\"); pm.expect(j.meta).to.have.keys(\"current_page\",\"per_page\",\"total\",\"last_page\"); });",
+              "pm.test(\"Listing visible\", () => { pm.expect(j.data.some(x=>String(x.id)===pm.collectionVariables.get(\"listing_id\"))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 GET /listings/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings/{{listing_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Correct listing\", () => { pm.expect(String(j.data.id)).to.eql(pm.collectionVariables.get(\"listing_id\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 GET /me/listings",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/me/listings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Pagination\", () => { pm.expect(j.data).to.be.an(\"array\"); pm.expect(j.meta).to.have.keys(\"current_page\",\"per_page\",\"total\",\"last_page\"); });",
+              "pm.test(\"Own listing visible\", () => { pm.expect(j.data.some(x=>String(x.id)===pm.collectionVariables.get(\"listing_id\"))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 PUT /listings/{id}",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings/{{listing_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"Postman Calculator Updated\",\"price\":300000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Updated price\", () => { pm.expect(j.data.price).to.eql(300000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 PUT /listings/{id} with photo spoofed method",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings/{{listing_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "_method",
+              "type": "text",
+              "value": "PUT"
+            },
+            {
+              "key": "photo",
+              "type": "file",
+              "src": "storage/app/postman-fixture.png"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Photo replaced\", () => { pm.expect(j.data.photo_url).to.be.a(\"string\"); pm.expect(j.data.photo_url).not.to.eql(pm.collectionVariables.get(\"listing_photo\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 unauthorized listing update",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings/{{listing_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"price\":1}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 POST /need-requests",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/need-requests",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "title",
+              "type": "text",
+              "value": "Postman Need"
+            },
+            {
+              "key": "type",
+              "type": "text",
+              "value": "goods"
+            },
+            {
+              "key": "category_id",
+              "type": "text",
+              "value": "{{category_id}}"
+            },
+            {
+              "key": "budget",
+              "type": "text",
+              "value": "50000"
+            },
+            {
+              "key": "deadline",
+              "type": "text",
+              "value": "{{deadline}}"
+            },
+            {
+              "key": "description",
+              "type": "text",
+              "value": "HTTP test need"
+            },
+            {
+              "key": "photo",
+              "type": "file",
+              "src": "storage/app/postman-fixture.png"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"need_id\", String(j.data.id));",
+              "pm.test(\"Need contract\", () => { pm.expect(j.data.budget).to.eql(50000); pm.expect(j.data.urgent).to.eql(true); pm.expect(j.data.status).to.eql(\"open\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 GET /need-requests",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/need-requests?search=Postman%20Need",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Pagination\", () => { pm.expect(j.data).to.be.an(\"array\"); pm.expect(j.meta).to.have.keys(\"current_page\",\"per_page\",\"total\",\"last_page\"); });",
+              "pm.test(\"Need found\", () => { pm.expect(j.data.some(x=>String(x.id)===pm.collectionVariables.get(\"need_id\"))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 GET /need-requests/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/need-requests/{{need_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Need detail\", () => { pm.expect(String(j.data.id)).to.eql(pm.collectionVariables.get(\"need_id\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 GET /me/need-requests",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/me/need-requests",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Pagination\", () => { pm.expect(j.data).to.be.an(\"array\"); pm.expect(j.meta).to.have.keys(\"current_page\",\"per_page\",\"total\",\"last_page\"); });",
+              "pm.test(\"Own need found\", () => { pm.expect(j.data.some(x=>String(x.id)===pm.collectionVariables.get(\"need_id\"))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 PUT /need-requests/{id}",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/need-requests/{{need_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"budget\":0}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Zero budget allowed\", () => { pm.expect(j.data.budget).to.eql(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 invalid budget",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/need-requests/{{need_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"budget\":-1}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j.errors).to.be.an(\"object\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 POST /conversations",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"listing_id\":\"{{listing_id}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"conversation_id\", String(j.data.id));",
+              "pm.test(\"Correct context and peer\", () => { pm.expect(j.data.context.type).to.eql(\"listing\"); pm.expect(j.data.peer.role).to.eql(\"seller\"); pm.expect(j.data.closed).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 repeated conversation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"listing_id\":\"{{listing_id}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Same conversation\", () => { pm.expect(String(j.data.id)).to.eql(pm.collectionVariables.get(\"conversation_id\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 GET /conversations",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations?page=1&per_page=20",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Pagination\", () => { pm.expect(j.data).to.be.an(\"array\"); pm.expect(j.meta).to.have.keys(\"current_page\",\"per_page\",\"total\",\"last_page\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 POST /conversations/{id}/messages",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/messages",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"body\":\"Halo Postman\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"message_id\", String(j.data.id));",
+              "pm.test(\"Message shape\", () => { pm.expect(j.data.type).to.eql(\"text\"); pm.expect(j.data.body).to.eql(\"Halo Postman\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 GET /conversations/{id}/messages",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/messages?after_id=0&per_page=100",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Message received\", () => { pm.expect(j.data.some(x=>String(x.id)===pm.collectionVariables.get(\"message_id\"))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27 POST /conversations/{id}/read",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/read",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Read timestamp\", () => { pm.expect(j.data.last_read_at).to.match(/Z$/); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28 unread cleared",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Unread zero\", () => { pm.expect(j.data.find(x=>String(x.id)===pm.collectionVariables.get(\"conversation_id\")).unread_count).to.eql(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 outsider cannot view chat",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/messages",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{outsider_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 COD before agreement",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/cod-proposals",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"place\":\"Kampus\",\"scheduled_at\":\"{{schedule_at}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31 POST /conversations/{id}/offers",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/offers",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"price\":250000,\"message\":\"Tawar\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"offer_id\", String(j.data.id));",
+              "pm.test(\"Pending offer\", () => { pm.expect(j.data.status).to.eql(\"pending\"); pm.expect(j.data.price).to.eql(250000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32 self-accept forbidden",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/offers/{{offer_id}}/accept",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "33 POST /offers/{id}/reject",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/offers/{{offer_id}}/reject",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Rejected\", () => { pm.expect(j.data.status).to.eql(\"rejected\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "34 new offer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/offers",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"price\":280000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"final_offer_id\", String(j.data.id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "35 POST /offers/{id}/accept",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/offers/{{final_offer_id}}/accept",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Agreed amount\", () => { pm.expect(j.data.agreed_price).to.eql(280000); pm.expect(j.data.offer.status).to.eql(\"accepted\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "36 POST /conversations/{id}/cod-proposals",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/cod-proposals",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"place\":\"Kampus\",\"scheduled_at\":\"{{schedule_at}}\",\"note\":\"Lobi\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"cod_id\", String(j.data.id));",
+              "pm.test(\"Pending COD\", () => { pm.expect(j.data.status).to.eql(\"pending\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "37 POST /cod-proposals/{id}/reject",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/cod-proposals/{{cod_id}}/reject",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Rejected COD\", () => { pm.expect(j.data.status).to.eql(\"rejected\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "38 new COD",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/cod-proposals",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"place\":\"Kampus\",\"scheduled_at\":\"{{schedule_at}}\",\"note\":\"Lobi\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"final_cod_id\", String(j.data.id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "39 POST /cod-proposals/{id}/approve",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/cod-proposals/{{final_cod_id}}/approve",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Accepted and completed\", () => { pm.expect(j.data.proposal.status).to.eql(\"accepted\"); pm.expect(j.data.context_status).to.eql(\"completed\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "40 GET /me/cod-schedules",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/me/cod-schedules?month={{schedule_month}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Schedule visible\", () => { pm.expect(j.data.some(x=>String(x.id)===pm.collectionVariables.get(\"final_cod_id\"))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "41 closed conversation read-only",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/messages",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"body\":\"Should fail\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "42 closed conversation history",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/conversations/{{conversation_id}}/messages",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"System price and COD history\", () => { pm.expect(j.data.some(x=>x.type===\"system\"&&x.body.includes(\"280.000\"))).to.eql(true); pm.expect(j.data.some(x=>x.type===\"cod\"&&x.cod.status===\"accepted\")).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "43 DELETE /listings/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings/{{listing_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"No response body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "44 DELETE /need-requests/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/need-requests/{{need_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"No response body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "45 deleted need hidden",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/need-requests/{{need_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "46 POST /logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/logout",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"No response body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "47 revoked token",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{owner_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "48 no token",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/me",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(false); pm.expect(j.message).to.be.a(\"string\");  });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

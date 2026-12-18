@@ -1,10 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\ConversationController;
-use App\Http\Middleware\EnsureActiveBackendBAccount;
+use App\Http\Middleware\EnsureActiveAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:sanctum', EnsureActiveBackendBAccount::class])->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveAccount::class])->group(function () {
     Route::get('/conversations', [ConversationController::class, 'index']);
     Route::post('/conversations', [ConversationController::class, 'store']);
     Route::get('/conversations/{id}/messages', [ConversationController::class, 'messages'])->whereNumber('id');
