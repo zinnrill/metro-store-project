@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Listing;
+use App\Models\NeedRequest;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+/** Menguji fondasi bersama: bentuk respons, bentuk error, data referensi, dan seeder. */
+class FoundationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_health_endpoint_uses_api_prefix_without_v1(): void
+    {
+        $this->getJson('/api/health')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', 'ok');
+
+        $this->getJson('/api/v1/health')->assertNotFound();
+    }
+
+    public function test_unknown_path_returns_json_error_envelope(): void
+    {
+        $this->getJson('/api/tidak-ada')
+            ->assertNotFound()
+            ->assertExactJson(['success' => false, 'message' => 'Data tidak ditemukan.']);
+    }
+
+    public function test_protected_route_without_token_returns_401_envelope(): void
+    {
+        Route::middleware('auth:sanctum')->get('/api/_uji-auth', fn () => 'ok');
+
+        $this->getJson('/api/_uji-auth')
+            ->assertUnauthorized()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Belum login atau token tidak valid.');
+    }
+
+    public function test_reference_endpoints_return_seeded_data_without_login(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->getJson('/api/faculties')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonCount(15, 'data')
+            ->assertJsonStructure(['data' => [['id', 'name', 'programs' => [['id', 'name']]]]]);
+
+        $this->getJson('/api/organizations')
+            ->assertOk()
+            ->assertJsonCount(22, 'data')
+            ->assertJsonStructure(['data' => [['id', 'name', 'description']]]);
+
+        $this->getJson('/api/categories')->assertOk()->assertJsonCount(10, 'data');
+        $this->getJson('/api/categories?type=goods')->assertOk()->assertJsonCount(5, 'data');
+        $this->getJson('/api/categories?type=service')->assertOk()->assertJsonCount(5, 'data');
+    }
+
+    public function test_categories_rejects_unknown_type_with_422_envelope(): void
+    {
+        $this->getJson('/api/categories?type=barang')
+            ->assertUnprocessable()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Validation failed')
+            ->assertJsonStructure(['errors' => ['type']]);
+    }
+
+    public function test_demo_seeder_is_idempotent_and_matches_prototype_sample_data(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(12, User::count());              // 11 mahasiswa + 1 admin
+        $this->assertSame(8, Listing::count());
+        $this->assertSame(3, NeedRequest::count());
+        $this->assertSame(10, Category::count());
+
+        $pram = User::where('email', 'pramudya@student.unand.ac.id')->firstOrFail();
+        $this->assertSame('student', $pram->role);
+        $this->assertSame('verified', $pram->studentProfile->verification_status);
+        $this->assertSame('Teknik Mesin', $pram->studentProfile->studyProgram->name);
+        $this->assertTrue(password_verify('password123', $pram->password));
+    }
+
+    public function test_user_can_issue_sanctum_token(): void
+    {
+        $user = User::factory()->create();
+
+        $this->assertNotEmpty($user->createToken('uji')->plainTextToken);
+    }
+}
