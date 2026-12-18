@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\ListingCondition;
 use App\Support\Format;
 use App\Support\Media;
 use Illuminate\Http\Request;
@@ -20,10 +21,10 @@ class ListingResource extends JsonResource
             'description' => $this->description,
             'type' => $this->category->type,
             'category' => $this->category->name,
+            'category_id' => (int) $this->category_id,
             'price' => Format::rupiah($this->price),
-            'condition' => $this->condition,
+            'condition' => ListingCondition::normalize($this->condition),
             'service_terms' => $this->service_terms,
-            'is_negotiable' => $this->is_negotiable,
             'status' => $this->status,
             'photo_url' => Media::url($image?->image_path),
             'seller' => [
@@ -32,7 +33,6 @@ class ListingResource extends JsonResource
                 'program' => $seller->studentProfile?->studyProgram?->name,
             ],
             'created_at' => Format::iso($this->created_at),
-            'updated_at' => Format::iso($this->updated_at),
         ];
     }
 }

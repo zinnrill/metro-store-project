@@ -46,14 +46,17 @@ class ListingService
                 }
             });
         }
-        foreach (['condition' => '=', 'min_price' => '>=', 'max_price' => '<='] as $key => $operator) {
+        if (isset($filters['condition'])) {
+            $query->whereIn('condition', ListingCondition::matchingStoredValues($filters['condition']));
+        }
+        foreach (['min_price' => '>=', 'max_price' => '<='] as $key => $operator) {
             if (isset($filters[$key])) {
-                $query->where($key === 'condition' ? 'condition' : 'price', $operator, $filters[$key]);
+                $query->where('price', $operator, $filters[$key]);
             }
         }
         match ($filters['sort'] ?? 'newest') {
-            'price_asc' => $query->orderBy('price'),
-            'price_desc' => $query->orderByDesc('price'),
+            'cheapest' => $query->orderBy('price'),
+            'priciest' => $query->orderByDesc('price'),
             default => $query->orderByDesc('created_at'),
         };
 
@@ -67,7 +70,7 @@ class ListingService
 
     public function store(User $user, array $data): Listing
     {
-        $category = $this->category($data['type'], $data['category']);
+        $category = $this->category($data['type'], $data['category'] ?? null, $data['category_id'] ?? null);
         $path = null;
 
         try {
@@ -76,6 +79,7 @@ class ListingService
                 $listing->user_id = $user->id;
                 $listing->category_id = $category->id;
                 $listing->status = Listing::STATUS_AVAILABLE;
+                $listing->condition = ListingCondition::normalize($listing->condition);
                 $listing->save();
                 if (isset($data['photo'])) {
                     $path = Media::storePublic($data['photo'], 'listings');
@@ -104,7 +108,12 @@ class ListingService
                 $this->ensureAvailable($listing);
                 $current = $listing->category;
                 $type = $data['type'] ?? $current->type;
-                $category = $this->category($type, $data['category'] ?? $current->name);
+                $name = $data['category'] ?? null;
+                $categoryId = $data['category_id'] ?? null;
+                if ($name === null && $categoryId === null) {
+                    $name = $current->name;
+                }
+                $category = $this->category($type, $name, $categoryId);
                 $listing->category_id = $category->id;
                 $listing->fill(Arr::only($data, ['title', 'description', 'price', 'condition', 'service_terms']));
 
@@ -113,6 +122,7 @@ class ListingService
                         throw ValidationException::withMessages(['service_terms' => ['Ketentuan jasa hanya berlaku untuk jasa.']]);
                     }
                     $listing->service_terms = null;
+                    $listing->condition = ListingCondition::normalize($listing->condition);
                     if ($listing->condition === null) {
                         throw ValidationException::withMessages(['condition' => ['Kondisi barang wajib diisi.']]);
                     }
@@ -165,17 +175,24 @@ class ListingService
         DB::transaction(function () use ($user, $id) {
             $listing = $this->visible($user)->lockForUpdate()->findOrFail($id);
             Gate::authorize('delete', $listing);
-            $this->ensureAvailable($listing);
             // Soft delete: hubungan percakapan dan foto tetap utuh.
             $listing->delete();
         });
     }
 
-    private function category(string $type, string $name): Category
+    private function category(string $type, ?string $name, ?int $id): Category
     {
-        $category = Category::query()->where('type', $type)->where('name', $name)->first();
+        $query = Category::query()->where('type', $type);
+        if ($name !== null) {
+            $query->where('name', $name);
+        }
+        if ($id !== null) {
+            $query->whereKey($id);
+        }
+        $category = ($name !== null || $id !== null) ? $query->first() : null;
         if (!$category) {
-            throw ValidationException::withMessages(['category' => ['Kategori tidak sesuai dengan tipe iklan.']]);
+            $field = $id !== null ? 'category_id' : 'category';
+            throw ValidationException::withMessages([$field => ['Kategori tidak sesuai dengan tipe iklan atau kategori yang dikirim.']]);
         }
 
         return $category;

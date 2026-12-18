@@ -78,6 +78,8 @@ class ListingTest extends TestCase
             ->assertJsonPath('data.price', 120000)
             ->assertJsonPath('data.type', 'goods')
             ->assertJsonPath('data.category', 'Buku')
+            ->assertJsonPath('data.condition', 'Baik')
+            ->assertJsonPath('data.category_id', Category::where('name', 'Buku')->firstOrFail()->id)
             ->assertJsonPath('data.status', 'available')
             ->assertJsonPath('data.seller.id', $user->id);
         $listing = Listing::findOrFail($response->json('data.id'));
@@ -121,9 +123,10 @@ class ListingTest extends TestCase
         $completed->save();
         $this->listing($owner, ['title' => 'Buku dihapus'])->delete();
         Sanctum::actingAs($this->user());
-        $this->getJson('/api/listings?search=Buku&type=goods&min_price=0&max_price=90000&sort=price_asc&per_page=1')
+        $this->getJson('/api/listings?search=Buku&type=goods&min_price=0&max_price=90000&sort=cheapest&per_page=1')
             ->assertOk()->assertJsonPath('data.0.id', $cheap->id)->assertJsonPath('meta.total', 2)
             ->assertJsonPath('meta.per_page', 1);
+        $this->getJson('/api/listings?sort=priciest&condition=Baik')->assertOk()->assertJsonPath('data.0.id', $expensive->id);
         $this->getJson('/api/listings?search=%25')
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $cheap->id);
         $this->getJson('/api/listings?min_price=100&max_price=10')->assertUnprocessable();
@@ -178,7 +181,7 @@ class ListingTest extends TestCase
         $this->getJson('/api/listings/'.$id)->assertNotFound();
     }
 
-    public function test_completed_and_suspended_account_cannot_change_listings(): void
+    public function test_completed_cannot_be_edited_but_owner_can_delete_and_suspended_cannot_browse(): void
     {
         $owner = $this->user();
         $listing = $this->listing($owner);
@@ -186,12 +189,44 @@ class ListingTest extends TestCase
         $listing->save();
         Sanctum::actingAs($owner);
         $this->putJson('/api/listings/'.$listing->id, ['title' => 'Baru'])->assertConflict();
-        $this->deleteJson('/api/listings/'.$listing->id)->assertConflict();
+        $this->deleteJson('/api/listings/'.$listing->id)->assertNoContent();
+        $this->assertSoftDeleted('listings', ['id' => $listing->id]);
 
         $owner->status = User::STATUS_SUSPENDED;
         $owner->save();
         Sanctum::actingAs($owner);
         $this->getJson('/api/listings')->assertForbidden();
         $this->getJson('/api/me/listings')->assertForbidden();
+    }
+
+    public function test_category_id_is_supported_and_must_match_type_and_name(): void
+    {
+        Sanctum::actingAs($this->user());
+        $goods = Category::where('name', 'Buku')->firstOrFail();
+        $service = Category::where('name', 'Desain')->firstOrFail();
+        $response = $this->withHeader('Accept', 'application/json')->post('/api/listings',
+            $this->payload(['category' => null, 'category_id' => $goods->id, 'condition' => 'Layak']))
+            ->assertCreated()->assertJsonPath('data.category_id', $goods->id)
+            ->assertJsonPath('data.condition', 'Layak');
+        $id = $response->json('data.id');
+        $this->putJson('/api/listings/'.$id, ['category_id' => $goods->id, 'condition' => 'Baik'])
+            ->assertOk()->assertJsonPath('data.condition', 'Baik');
+        $this->putJson('/api/listings/'.$id, ['category_id' => $service->id])
+            ->assertUnprocessable()->assertJsonStructure(['errors' => ['category_id']]);
+        $this->withHeader('Accept', 'application/json')->post('/api/listings',
+            $this->payload(['category_id' => $service->id]))
+            ->assertUnprocessable()->assertJsonStructure(['errors' => ['category_id']]);
+    }
+
+    public function test_description_maximum_is_5000_characters(): void
+    {
+        Sanctum::actingAs($this->user());
+        $this->withHeader('Accept', 'application/json')->post('/api/listings',
+            $this->payload(['description' => str_repeat('a', 5001)]))
+            ->assertUnprocessable()->assertJsonStructure(['errors' => ['description']]);
+        $id = $this->withHeader('Accept', 'application/json')->post('/api/listings',
+            $this->payload(['description' => str_repeat('a', 5000)]))->assertCreated()->json('data.id');
+        $this->putJson('/api/listings/'.$id, ['description' => str_repeat('a', 5001)])
+            ->assertUnprocessable()->assertJsonStructure(['errors' => ['description']]);
     }
 }
