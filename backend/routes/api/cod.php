@@ -1,11 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\DealController;
+use App\Http\Middleware\EnsureActiveBackendBAccount;
 use Illuminate\Support\Facades\Route;
 
-// MODUL: Jadwal COD dan kalender. Pembuat: Backend B. Kontrak API Final 3.7 (4 endpoint).
-Route::middleware('auth:sanctum')->group(function () {
-    //   POST /conversations/{id}/cod-proposals
-    //   POST /cod-proposals/{id}/approve
-    //   POST /cod-proposals/{id}/reject
-    //   GET  /me/cod-schedules?month=2026-12
+Route::middleware(['auth:sanctum', EnsureActiveBackendBAccount::class])->group(function () {
+    Route::post('/conversations/{id}/cod-proposals', [DealController::class, 'propose'])->whereNumber('id');
+    Route::post('/cod-proposals/{id}/approve', [DealController::class, 'approve'])->whereNumber('id');
+    Route::post('/cod-proposals/{id}/reject', [DealController::class, 'rejectCod'])->whereNumber('id');
+    Route::get('/me/cod-schedules', [DealController::class, 'schedules']);
 });
