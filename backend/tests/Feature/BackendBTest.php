@@ -25,9 +25,9 @@ class BackendBTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->owner = User::factory()->create();
-        $this->buyer = User::factory()->create();
-        $this->outsider = User::factory()->create();
+        $this->owner = User::factory()->create()->refresh();
+        $this->buyer = User::factory()->create()->refresh();
+        $this->outsider = User::factory()->create()->refresh();
         $this->categoryId = Category::where('type', 'goods')->firstOrFail()->id;
     }
 
