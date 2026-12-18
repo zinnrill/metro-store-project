@@ -135,4 +135,79 @@ class BackendBTest extends TestCase
         $this->getJson("/api/need-requests/$need")->assertOk()->assertJsonPath('data.status', 'fulfilled');
         $this->putJson("/api/need-requests/$need", ['budget' => 100])->assertConflict();
     }
+
+    public function test_new_message_in_same_second_after_read_is_unread(): void
+    {
+        $this->freezeTime();
+        $need = $this->need();
+        $chat = $this->chat($need);
+        $first = $this->postJson("/api/conversations/$chat/messages", ['body' => 'Pertama'])->assertCreated()->json('data.id');
+        Sanctum::actingAs($this->owner);
+        $this->postJson("/api/conversations/$chat/read")->assertOk();
+        Sanctum::actingAs($this->buyer);
+        $second = $this->postJson("/api/conversations/$chat/messages", ['body' => 'Kedua'])->assertCreated()->json('data.id');
+        Sanctum::actingAs($this->owner);
+        $this->getJson('/api/conversations')->assertOk()->assertJsonPath('data.0.unread_count', 1);
+        $this->getJson("/api/conversations/$chat/messages?after_id=$first")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $second);
+        $this->postJson("/api/conversations/$chat/read")->assertOk();
+        $this->getJson('/api/conversations')->assertOk()->assertJsonPath('data.0.unread_count', 0);
+    }
+
+    public function test_message_shapes_validation_and_listing_cod(): void
+    {
+        $listing = \App\Models\Listing::where('status', 'available')->firstOrFail();
+        $owner = $listing->user;
+        Sanctum::actingAs($this->buyer);
+        $this->postJson('/api/conversations', ['listing_id' => $listing->id, 'need_request_id' => 1])->assertUnprocessable()->assertJsonStructure(['errors']);
+        $chat = $this->postJson('/api/conversations', ['listing_id' => $listing->id])
+            ->assertCreated()->assertJsonPath('data.peer.role', 'seller')->json('data.id');
+        $this->postJson("/api/conversations/$chat/messages", ['body' => str_repeat('a', 2001)])->assertUnprocessable()->assertJsonStructure(['errors' => ['body']]);
+        $this->postJson("/api/conversations/$chat/offers", ['price' => 0])->assertUnprocessable();
+        $offer = $this->postJson("/api/conversations/$chat/offers", ['price' => 35000, 'message' => 'Tawar'])->assertCreated()->json('data.id');
+        $this->getJson("/api/conversations/$chat/messages")->assertOk()->assertJsonPath('data.0.type', 'offer')
+            ->assertJsonPath('data.0.body', null)->assertJsonPath('data.0.offer.message', 'Tawar');
+        Sanctum::actingAs($owner);
+        $this->postJson("/api/offers/$offer/accept")->assertOk();
+        $this->getJson("/api/conversations/$chat/messages")->assertOk()
+            ->assertJsonPath('data.1.type', 'system')->assertJsonPath('data.1.body', 'Harga disepakati: Rp35.000.')
+            ->assertJsonPath('data.1.sender', null)->assertJsonPath('data.1.offer', null)->assertJsonPath('data.1.cod', null);
+        $this->postJson("/api/conversations/$chat/cod-proposals", ['place' => 'Kampus', 'scheduled_at' => now()->subDay()->toIso8601String()])->assertUnprocessable();
+        $cod = $this->postJson("/api/conversations/$chat/cod-proposals", [
+            'place' => 'Kampus', 'scheduled_at' => now()->addDay()->toIso8601String(), 'note' => 'Lobi',
+        ])->assertCreated()->json('data.id');
+        $this->getJson("/api/conversations/$chat/messages")->assertOk()->assertJsonPath('data.2.type', 'cod')->assertJsonPath('data.2.body', null)->assertJsonPath('data.2.cod.note', 'Lobi');
+        Sanctum::actingAs($this->buyer);
+        $this->postJson("/api/cod-proposals/$cod/approve")->assertOk()->assertJsonPath('data.context_status', 'completed');
+        $this->postJson('/api/conversations', ['listing_id' => $listing->id])->assertConflict();
+        $this->postJson("/api/conversations/$chat/offers", ['price' => 1000])->assertConflict();
+        $this->getJson("/api/conversations/$chat/messages")->assertOk()->assertJsonPath('data.3.type', 'system')->assertJsonPath('data.3.cod', null);
+        $this->getJson('/api/me/cod-schedules?month=2026-13')->assertUnprocessable();
+    }
+
+    public function test_hidden_owner_cannot_receive_new_conversation(): void
+    {
+        $need = $this->need();
+        $this->owner->status = User::STATUS_SUSPENDED;
+        $this->owner->save();
+        Sanctum::actingAs($this->buyer);
+        $this->getJson("/api/need-requests/$need")->assertNotFound();
+        $this->postJson('/api/conversations', ['need_request_id' => $need])->assertNotFound();
+    }
+
+    public function test_calendar_wib_month_boundary(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-29T00:00:00Z'));
+        $need = $this->need();
+        $chat = $this->chat($need);
+        $offer = $this->postJson("/api/conversations/$chat/offers", ['price' => 30000])->assertCreated()->json('data.id');
+        Sanctum::actingAs($this->owner);
+        $this->postJson("/api/offers/$offer/accept")->assertOk();
+        $cod = $this->postJson("/api/conversations/$chat/cod-proposals", [
+            'place' => 'Kampus', 'scheduled_at' => '2026-12-31T17:00:00Z',
+        ])->assertCreated()->json('data.id');
+        Sanctum::actingAs($this->buyer);
+        $this->postJson("/api/cod-proposals/$cod/approve")->assertOk();
+        $this->getJson('/api/me/cod-schedules?month=2026-12')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/me/cod-schedules?month=2027-01')->assertOk()->assertJsonPath('data.0.id', $cod);
+    }
 }

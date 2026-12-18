@@ -15,11 +15,11 @@ class UpdateNeedRequest extends ApiFormRequest
             'category' => ['sometimes', 'required', 'string', 'max:100'],
             'category_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'budget' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9999999999999'],
-            'deadline' => ['sometimes', 'required', 'date'],
+            'deadline' => ['sometimes', 'required', 'date', 'after:1970-01-01 00:00:00 UTC', 'before:2038-01-19 03:14:08 UTC'],
             'description' => ['sometimes', 'required', 'string', 'max:5000'],
             'service_type' => ['sometimes', 'nullable', 'string', 'max:100'],
             'duration' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'needed_at' => ['sometimes', 'nullable', 'date'],
+            'needed_at' => ['sometimes', 'nullable', 'date', 'after:1970-01-01 00:00:00 UTC', 'before:2038-01-19 03:14:08 UTC'],
             'photo' => ['sometimes', 'required', ...Media::IMAGE_RULES],
         ];
     }

@@ -37,7 +37,7 @@ class NeedRequestService
         } else {
             $q->open()->whereHas('user', fn ($u) => $u->where('status', 'active')->whereNull('deactivated_at'));
         }
-        if (!empty($filters['search'])) {
+        if (isset($filters['search']) && $filters['search'] !== '') {
             $pattern = '%'.strtr($filters['search'], ['!' => '!!', '%' => '!%', '_' => '!_', '\\' => '!\\']).'%';
             $q->where(fn ($q) => $q->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
                 ->orWhereRaw("description LIKE ? ESCAPE '!'", [$pattern]));
@@ -50,8 +50,7 @@ class NeedRequestService
 
     public function show(User $user, int $id): NeedRequest
     {
-        $this->visible($user)->findOrFail($id);
-        return $this->query()->findOrFail($id);
+        return $this->visible($user)->withOfferCount()->with(['category', 'user.studentProfile.studyProgram'])->findOrFail($id);
     }
 
     public function save(User $user, array $data, ?int $id = null): NeedRequest
