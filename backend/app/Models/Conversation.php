@@ -106,7 +106,7 @@ class Conversation extends Model
         $unread = Message::query()
             ->selectRaw('count(*)')
             ->whereColumn('messages.conversation_id', 'conversations.id')
-            ->where('messages.sender_id', '<>', $userId)
+            ->where(fn ($q) => $q->whereNull('messages.sender_id')->orWhere('messages.sender_id', '<>', $userId))
             ->whereRaw('(conversation_participants.last_read_at is null or messages.created_at > conversation_participants.last_read_at)');
 
         return $query

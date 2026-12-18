@@ -1,12 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\ConversationController;
+use App\Http\Middleware\EnsureActiveBackendBAccount;
 use Illuminate\Support\Facades\Route;
 
-// MODUL: Chat. Pembuat: Backend B. Kontrak API Final 3.5 (5 endpoint).
-Route::middleware('auth:sanctum')->group(function () {
-    //   GET  /conversations
-    //   POST /conversations
-    //   GET  /conversations/{id}/messages
-    //   POST /conversations/{id}/messages
-    //   POST /conversations/{id}/read
+Route::middleware(['auth:sanctum', EnsureActiveBackendBAccount::class])->group(function () {
+    Route::get('/conversations', [ConversationController::class, 'index']);
+    Route::post('/conversations', [ConversationController::class, 'store']);
+    Route::get('/conversations/{id}/messages', [ConversationController::class, 'messages'])->whereNumber('id');
+    Route::post('/conversations/{id}/messages', [ConversationController::class, 'send'])->whereNumber('id')->middleware('throttle:60,1');
+    Route::post('/conversations/{id}/read', [ConversationController::class, 'read'])->whereNumber('id');
 });
