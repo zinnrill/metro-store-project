@@ -1,0 +1,992 @@
+{
+  "info": {
+    "name": "Metro Store API (Kontrak API Final)",
+    "description": "32 endpoint. Jalankan 'POST /login' dulu, token tersimpan otomatis. Akun demo: pramudya@student.unand.ac.id, password123.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "listing_id",
+      "value": "1"
+    },
+    {
+      "key": "need_id",
+      "value": "1"
+    },
+    {
+      "key": "conversation_id",
+      "value": "1"
+    },
+    {
+      "key": "offer_id",
+      "value": "1"
+    },
+    {
+      "key": "cod_id",
+      "value": "1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Akun (Backend A)",
+      "item": [
+        {
+          "name": "POST /register",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Mahasiswa Baru",
+                  "type": "text"
+                },
+                {
+                  "key": "nim",
+                  "value": "2310952099",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "baru@student.unand.ac.id",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "password123",
+                  "type": "text"
+                },
+                {
+                  "key": "faculty",
+                  "value": "Fakultas Teknik (FT)",
+                  "type": "text"
+                },
+                {
+                  "key": "program",
+                  "value": "Teknik Mesin",
+                  "type": "text"
+                },
+                {
+                  "key": "organizations[0]",
+                  "value": "BEM KM UNAND",
+                  "type": "text"
+                },
+                {
+                  "key": "experiences[0]",
+                  "value": "Panitia LKMM",
+                  "type": "text"
+                },
+                {
+                  "key": "note",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "terms_accepted_at",
+                  "value": "2026-12-17T03:00:00Z",
+                  "type": "text"
+                },
+                {
+                  "key": "ktm_photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.token) { pm.collectionVariables.set('token', json.data.token); }",
+                  "pm.test('status sukses', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test('bentuk envelope', function () { pm.expect(json.success).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pramudya@student.unand.ac.id\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Menyimpan token ke variabel koleksi 'token' secara otomatis."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.token) { pm.collectionVariables.set('token', json.data.token); }",
+                  "pm.test('status sukses', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.test('bentuk envelope', function () { pm.expect(json.success).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /me",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pramudya\",\n  \"faculty\": \"Fakultas Teknik (FT)\",\n  \"program\": \"Teknik Mesin\",\n  \"organizations\": [\n    \"BEM KM UNAND\"\n  ],\n  \"experiences\": [\n    \"Panitia LKMM\"\n  ],\n  \"note\": \"Halo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Data referensi (Backend A, tanpa login)",
+      "item": [
+        {
+          "name": "GET /faculties",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/faculties",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "faculties"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /organizations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/organizations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "organizations"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/categories?type=goods",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "goods"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Iklan MARKET (Backend A)",
+      "item": [
+        {
+          "name": "GET /listings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/listings?search=&type=goods&min_price=0&max_price=5000000&sort=newest&page=1&per_page=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "listings"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "type",
+                  "value": "goods"
+                },
+                {
+                  "key": "min_price",
+                  "value": "0"
+                },
+                {
+                  "key": "max_price",
+                  "value": "5000000"
+                },
+                {
+                  "key": "sort",
+                  "value": "newest"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /listings/{id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "listings",
+                "{{listing_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /listings",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/listings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "listings"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Kalkulator Casio FX-991EX",
+                  "type": "text"
+                },
+                {
+                  "key": "type",
+                  "value": "goods",
+                  "type": "text"
+                },
+                {
+                  "key": "category",
+                  "value": "Elektronik",
+                  "type": "text"
+                },
+                {
+                  "key": "condition",
+                  "value": "Bekas · Baik",
+                  "type": "text"
+                },
+                {
+                  "key": "price",
+                  "value": "310000",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Kondisi mulus",
+                  "type": "text"
+                },
+                {
+                  "key": "service_terms",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /me/listings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/me/listings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "listings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /listings/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "listings",
+                "{{listing_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Judul baru\",\n  \"price\": 300000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tanpa foto: JSON biasa. Dengan foto baru: kirim POST multipart dengan field _method=PUT (PHP tidak membaca multipart pada PUT)."
+          }
+        },
+        {
+          "name": "DELETE /listings/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "listings",
+                "{{listing_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Kebutuhan NEED (Backend B)",
+      "item": [
+        {
+          "name": "GET /need-requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/need-requests?search=&type=goods&page=1&per_page=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "need-requests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "type",
+                  "value": "goods"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /need-requests/{id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/need-requests/{{need_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "need-requests",
+                "{{need_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /need-requests",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/need-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "need-requests"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Printer Bekas (Canon G2010)",
+                  "type": "text"
+                },
+                {
+                  "key": "type",
+                  "value": "goods",
+                  "type": "text"
+                },
+                {
+                  "key": "category",
+                  "value": "Elektronik",
+                  "type": "text"
+                },
+                {
+                  "key": "budget",
+                  "value": "500000",
+                  "type": "text"
+                },
+                {
+                  "key": "deadline",
+                  "value": "2026-12-30T00:00:00Z",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Mencari printer tinta bekas yang masih normal.",
+                  "type": "text"
+                },
+                {
+                  "key": "service_type",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "duration",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "needed_at",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /me/need-requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/me/need-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "need-requests"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /need-requests/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/need-requests/{{need_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "need-requests",
+                "{{need_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Judul baru\",\n  \"budget\": 450000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /need-requests/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/need-requests/{{need_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "need-requests",
+                "{{need_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Chat (Backend B)",
+      "item": [
+        {
+          "name": "GET /conversations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations?page=1&per_page=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "conversations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /conversations",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"need_request_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Isi tepat satu: listing_id atau need_request_id. 201 bila baru, 200 bila sudah ada."
+          }
+        },
+        {
+          "name": "GET /conversations/{id}/messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/messages?after_id=0&per_page=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "conversations",
+                "{{conversation_id}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "after_id",
+                  "value": "0"
+                },
+                {
+                  "key": "per_page",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /conversations/{id}/messages",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "conversations",
+                "{{conversation_id}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Halo kak, masih ada?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /conversations/{id}/read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "conversations",
+                "{{conversation_id}}",
+                "read"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Penawaran harga (Backend B)",
+      "item": [
+        {
+          "name": "POST /conversations/{id}/offers",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/offers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "conversations",
+                "{{conversation_id}}",
+                "offers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 280000,\n  \"message\": \"Boleh Rp 280.000?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /offers/{id}/accept",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/offers/{{offer_id}}/accept",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "offers",
+                "{{offer_id}}",
+                "accept"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /offers/{id}/reject",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/offers/{{offer_id}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "offers",
+                "{{offer_id}}",
+                "reject"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Jadwal COD dan kalender (Backend B)",
+      "item": [
+        {
+          "name": "POST /conversations/{id}/cod-proposals",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/cod-proposals",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "conversations",
+                "{{conversation_id}}",
+                "cod-proposals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"place\": \"Kantin Fakultas Teknik\",\n  \"scheduled_at\": \"2026-12-20T07:00:00Z\",\n  \"note\": \"Dekat lobi utama\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /cod-proposals/{id}/approve",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cod-proposals/{{cod_id}}/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cod-proposals",
+                "{{cod_id}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /cod-proposals/{id}/reject",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cod-proposals/{{cod_id}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cod-proposals",
+                "{{cod_id}}",
+                "reject"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /me/cod-schedules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/me/cod-schedules?month=2026-12",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "cod-schedules"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-12"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
