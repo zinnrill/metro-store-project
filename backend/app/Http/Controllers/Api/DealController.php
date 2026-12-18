@@ -3,58 +3,59 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\IndexCodScheduleRequest;
+use App\Http\Requests\StoreCodProposalRequest;
+use App\Http\Requests\StoreOfferRequest;
+use App\Http\Resources\CodProposalResource;
+use App\Http\Resources\CodScheduleResource;
+use App\Http\Resources\OfferResource;
 use App\Services\DealService;
 use App\Support\ApiResponse;
-use App\Support\BackendBPayload as Payload;
 use App\Support\Format;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class DealController extends Controller
 {
-    public function offer(Request $request, DealService $service, int $id)
+    public function offer(StoreOfferRequest $request, DealService $service, int $id): JsonResponse
     {
-        $data = $request->validate(['price' => 'required|integer|min:1|max:9999999999999', 'message' => 'nullable|string|max:500']);
-        return ApiResponse::created(Payload::offer($service->offer($request->user(), $id, $data)));
+        $offer = $service->offer($request->user(), $id, $request->validated());
+        return ApiResponse::created((new OfferResource($offer))->resolve($request));
     }
 
-    public function accept(Request $request, DealService $service, int $id)
+    public function accept(Request $request, DealService $service, int $id): JsonResponse
     {
         $offer = $service->decideOffer($request->user(), $id, true);
-        return ApiResponse::success(['offer' => Payload::offer($offer), 'agreed_price' => Format::rupiah($offer->price)]);
+        return ApiResponse::success(['offer' => (new OfferResource($offer))->resolve($request), 'agreed_price' => Format::rupiah($offer->price)]);
     }
 
-    public function rejectOffer(Request $request, DealService $service, int $id)
+    public function rejectOffer(Request $request, DealService $service, int $id): JsonResponse
     {
-        return ApiResponse::success(Payload::offer($service->decideOffer($request->user(), $id, false)));
+        $offer = $service->decideOffer($request->user(), $id, false);
+        return ApiResponse::success((new OfferResource($offer))->resolve($request));
     }
 
-    public function propose(Request $request, DealService $service, int $id)
+    public function propose(StoreCodProposalRequest $request, DealService $service, int $id): JsonResponse
     {
-        $data = $request->validate(['place' => 'required|string|max:255', 'scheduled_at' => 'required|date|after:now', 'note' => 'nullable|string|max:500']);
-        return ApiResponse::created(Payload::cod($service->propose($request->user(), $id, $data)));
+        $proposal = $service->propose($request->user(), $id, $request->validated());
+        return ApiResponse::created((new CodProposalResource($proposal))->resolve($request));
     }
 
-    public function approve(Request $request, DealService $service, int $id)
+    public function approve(Request $request, DealService $service, int $id): JsonResponse
     {
         [$proposal, $status] = $service->decideCod($request->user(), $id, true);
-        return ApiResponse::success(['proposal' => Payload::cod($proposal), 'context_status' => $status]);
+        return ApiResponse::success(['proposal' => (new CodProposalResource($proposal))->resolve($request), 'context_status' => $status]);
     }
 
-    public function rejectCod(Request $request, DealService $service, int $id)
+    public function rejectCod(Request $request, DealService $service, int $id): JsonResponse
     {
         [$proposal] = $service->decideCod($request->user(), $id, false);
-        return ApiResponse::success(Payload::cod($proposal));
+        return ApiResponse::success((new CodProposalResource($proposal))->resolve($request));
     }
 
-    public function schedules(Request $request, DealService $service)
+    public function schedules(IndexCodScheduleRequest $request, DealService $service): JsonResponse
     {
-        $data = $request->validate(['month' => 'sometimes|required|date_format:Y-m']);
-        $items = $service->schedules($request->user(), $data['month'] ?? null);
-        return ApiResponse::success($items->map(fn ($p) => [
-            'id' => (int) $p->id, 'conversation_id' => (int) $p->conversation_id,
-            'context' => Payload::context($p->conversation, true),
-            'peer' => Payload::peer($p->conversation, $request->user()),
-            'place' => $p->place, 'scheduled_at' => Format::iso($p->scheduled_at), 'note' => $p->note,
-        ])->all());
+        $items = $service->schedules($request->user(), $request->validated('month'));
+        return ApiResponse::success(CodScheduleResource::collection($items)->resolve($request));
     }
 }

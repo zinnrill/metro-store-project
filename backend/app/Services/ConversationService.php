@@ -8,11 +8,14 @@ use App\Models\Listing;
 use App\Models\NeedRequest;
 use App\Models\Message;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ConversationService
 {
-    public function query(User $user)
+    public function query(User $user): Builder
     {
         return Conversation::query()->forUser($user->id)
             ->with(['listing', 'needRequest', 'participants', 'latestMessage']);
@@ -49,11 +52,12 @@ class ConversationService
             $id = $listing ? $data['listing_id'] : $data['need_request_id'];
             $context = $model::query()->lockForUpdate()->findOrFail($id);
             if ((int) $context->user_id === (int) $user->id) {
-                throw new ApiException('Tidak dapat memulai percakapan dengan diri sendiri.', 422);
+                throw ValidationException::withMessages([($listing ? 'listing_id' : 'need_request_id') => ['Tidak dapat memulai percakapan dengan diri sendiri.']]);
             }
             if (!($listing ? $context->isAvailable() : $context->isOpen())) {
                 throw new ApiException('Konteks sudah ditutup.', 409);
             }
+            $context->user()->where('status', User::STATUS_ACTIVE)->whereNull('deactivated_at')->firstOrFail();
             $key = Conversation::makeKey($user->id, $context->user_id, $type, $context->id);
             $conversation = Conversation::query()->where('conversation_key', $key)->first();
             $created = !$conversation;
@@ -87,12 +91,17 @@ class ConversationService
         });
     }
 
-    public function read(User $user, int $id)
+    public function read(User $user, int $id): Carbon
     {
         return DB::transaction(function () use ($user, $id) {
             $conversation = $this->locked($user, $id);
             $now = now();
-            $conversation->participants()->updateExistingPivot($user->id, ['last_read_at' => $now]);
+            // Context dan conversation sudah terkunci; locking read menghindari snapshot lama MySQL.
+            $lastId = $conversation->messages()->orderByDesc('id')->lockForUpdate()->value('id') ?? 0;
+            $conversation->participants()->updateExistingPivot($user->id, [
+                'last_read_at' => $now,
+                'last_read_message_id' => $lastId,
+            ]);
             return $now;
         });
     }
