@@ -1,10 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\DealController;
+use App\Http\Middleware\EnsureActiveBackendBAccount;
 use Illuminate\Support\Facades\Route;
 
-// MODUL: Penawaran harga. Pembuat: Backend B. Kontrak API Final 3.6 (3 endpoint).
-Route::middleware('auth:sanctum')->group(function () {
-    //   POST /conversations/{id}/offers
-    //   POST /offers/{id}/accept
-    //   POST /offers/{id}/reject
+Route::middleware(['auth:sanctum', EnsureActiveBackendBAccount::class])->group(function () {
+    Route::post('/conversations/{id}/offers', [DealController::class, 'offer'])->whereNumber('id');
+    Route::post('/offers/{id}/accept', [DealController::class, 'accept'])->whereNumber('id');
+    Route::post('/offers/{id}/reject', [DealController::class, 'rejectOffer'])->whereNumber('id');
 });

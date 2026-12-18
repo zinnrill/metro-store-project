@@ -1,13 +1,14 @@
 <?php
 
+use App\Http\Controllers\Api\NeedRequestController;
+use App\Http\Middleware\EnsureActiveBackendBAccount;
 use Illuminate\Support\Facades\Route;
 
-// MODUL: Kebutuhan NEED. Pembuat: Backend B. Kontrak API Final 3.4 (6 endpoint).
-Route::middleware('auth:sanctum')->group(function () {
-    //   GET    /need-requests
-    //   GET    /need-requests/{id}
-    //   POST   /need-requests      multipart
-    //   GET    /me/need-requests
-    //   PUT    /need-requests/{id}
-    //   DELETE /need-requests/{id}
+Route::middleware(['auth:sanctum', EnsureActiveBackendBAccount::class])->group(function () {
+    Route::get('/need-requests', [NeedRequestController::class, 'index']);
+    Route::get('/need-requests/{id}', [NeedRequestController::class, 'show'])->whereNumber('id');
+    Route::post('/need-requests', [NeedRequestController::class, 'store']);
+    Route::get('/me/need-requests', [NeedRequestController::class, 'mine']);
+    Route::put('/need-requests/{id}', [NeedRequestController::class, 'update'])->whereNumber('id');
+    Route::delete('/need-requests/{id}', [NeedRequestController::class, 'destroy'])->whereNumber('id');
 });

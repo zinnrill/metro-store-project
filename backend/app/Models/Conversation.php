@@ -50,7 +50,7 @@ class Conversation extends Model
     public function participants(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'conversation_participants')
-            ->withPivot('last_read_at')
+            ->withPivot('last_read_at', 'last_read_message_id')
             ->withTimestamps();
     }
 
@@ -106,8 +106,8 @@ class Conversation extends Model
         $unread = Message::query()
             ->selectRaw('count(*)')
             ->whereColumn('messages.conversation_id', 'conversations.id')
-            ->where('messages.sender_id', '<>', $userId)
-            ->whereRaw('(conversation_participants.last_read_at is null or messages.created_at > conversation_participants.last_read_at)');
+            ->where(fn ($q) => $q->whereNull('messages.sender_id')->orWhere('messages.sender_id', '<>', $userId))
+            ->whereRaw('messages.id > COALESCE(conversation_participants.last_read_message_id, 0)');
 
         return $query
             ->join('conversation_participants', 'conversation_participants.conversation_id', '=', 'conversations.id')
