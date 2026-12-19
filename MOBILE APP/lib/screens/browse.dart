@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../api.dart';
 import '../data.dart';
 import '../rules.dart';
 import '../state.dart';
@@ -13,6 +14,39 @@ Widget _cardShell({required VoidCallback onTap, required Widget child}) => Mater
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: line)),
       child: InkWell(onTap: onTap, child: child),
     );
+
+/// Keterangan saat data dari server belum ada di layar: sedang dimuat, atau gagal dimuat (dengan tombol
+/// "Coba lagi"). Tanpa server, atau bila daftar sudah terisi, tidak menampilkan apa-apa.
+class LoadNotice extends StatelessWidget {
+  const LoadNotice({super.key, required this.empty});
+
+  /// true bila daftar yang ditampilkan masih kosong.
+  final bool empty;
+
+  /// true bila daftar kosong karena data dari server belum ada (sedang dimuat atau gagal dimuat).
+  static bool waiting(AppState app, bool empty) => Api.enabled && empty && (app.loading || app.loadError != null);
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    if (!waiting(app, empty)) return const SizedBox.shrink();
+    if (app.loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(width: 10),
+          Text('Memuat data dari server...'),
+        ]),
+      );
+    }
+    return Panel(color: const Color(0xFFFEE2E2), border: const Color(0xFFFECACA), children: [
+      Text(app.loadError ?? 'Data belum bisa dimuat.', style: bold(13, danger)),
+      const SizedBox(height: 8),
+      OutlinedButton(onPressed: () => app.refresh(), child: const Text('Coba lagi')),
+    ]);
+  }
+}
 
 class ListingCard extends StatelessWidget {
   const ListingCard(this.item, {super.key, this.own = false});
@@ -29,7 +63,7 @@ class ListingCard extends StatelessWidget {
       onTap: () => push(context, ListingDetail(item)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Stack(children: [
-          Photo(asset: item.image, bytes: item.photo),
+          Photo(asset: item.image, bytes: item.photo, url: item.photoUrl),
           if (!own)
             Positioned(
               top: 6,
@@ -90,14 +124,15 @@ class NeedCard extends StatelessWidget {
   Widget build(BuildContext context) => _cardShell(
         onTap: () => push(context, NeedDetail(need)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Photo(asset: need.image, bytes: need.photo),
+          Photo(asset: need.image, bytes: need.photo, url: need.photoUrl),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Wrap(spacing: 4, children: [
+                Wrap(spacing: 4, runSpacing: 4, children: [
                   Tag(need.fulfilled ? 'Terpenuhi' : 'DICARI'),
                   Tag(need.isService ? 'Jasa' : 'Barang', color: mist, textColor: muted),
+                  if (need.urgent) const Tag('Mendesak', color: Color(0xFFFEE2E2), textColor: danger),
                 ]),
                 const SizedBox(height: 6),
                 Text(need.title, style: bold(12)),
@@ -125,6 +160,10 @@ class NeedRow extends StatelessWidget {
   Widget build(BuildContext context) => Panel(padding: 12, onTap: () => push(context, NeedDetail(need)), children: [
         Row(children: [
           Tag(need.fulfilled ? 'Terpenuhi' : 'DICARI'),
+          if (need.urgent) ...[
+            const SizedBox(width: 6),
+            const Tag('Mendesak', color: Color(0xFFFEE2E2), textColor: danger),
+          ],
           const Spacer(),
           Tag(need.isService ? 'Jasa' : 'Barang', color: mist, textColor: muted),
         ]),
@@ -193,6 +232,7 @@ class _HomeState extends State<HomeScreen> {
       ]),
       Text('Rekomendasi untuk Kamu', style: bold(17)),
       const SizedBox(height: 12),
+      LoadNotice(empty: picks.isEmpty),
       TwoColumns([for (final l in picks) ListingCard(l)]),
     ]);
   }
@@ -268,7 +308,8 @@ class _MarketState extends State<MarketScreen> {
         drop(sort, ['Terbaru', 'Termurah', 'Termahal'], (v) => sort = v),
       ]),
       const SizedBox(height: 14),
-      if (items.isEmpty) const Text('Tidak ada hasil.'),
+      LoadNotice(empty: app.listings.isEmpty),
+      if (items.isEmpty && !LoadNotice.waiting(app, app.listings.isEmpty)) const Text('Tidak ada hasil.'),
       TwoColumns([for (final l in items) ListingCard(l)]),
     ]);
   }
@@ -311,6 +352,8 @@ class _NeedState extends State<NeedScreen> {
       const SizedBox(height: 10),
       typeFilter(type, (v) => setState(() => type = v)),
       const SizedBox(height: 14),
+      LoadNotice(empty: app.needs.isEmpty),
+      if (items.isEmpty && !LoadNotice.waiting(app, app.needs.isEmpty)) const Text('Tidak ada hasil.'),
       TwoColumns([for (final n in items) NeedCard(n)]),
     ]);
   }
@@ -339,7 +382,7 @@ class ListingDetail extends StatelessWidget {
       const SizedBox(height: 10),
       ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Photo(asset: item.image, bytes: item.photo, ratio: 1.58)),
+          child: Photo(asset: item.image, bytes: item.photo, url: item.photoUrl, ratio: 1.58)),
       const SizedBox(height: 14),
       Text(item.title, style: bold(20)),
       const SizedBox(height: 6),
@@ -394,12 +437,13 @@ class NeedDetail extends StatelessWidget {
       const SizedBox(height: 10),
       ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Photo(asset: need.image, bytes: need.photo, ratio: 1.58)),
+          child: Photo(asset: need.image, bytes: need.photo, url: need.photoUrl, ratio: 1.58)),
       const SizedBox(height: 14),
-      Wrap(spacing: 6, children: [
+      Wrap(spacing: 6, runSpacing: 4, children: [
         const Tag('DICARI'),
         Tag(need.category, color: mist, textColor: muted),
         Tag(need.fulfilled ? 'Terpenuhi' : 'Terbuka'),
+        if (need.urgent) const Tag('Mendesak', color: Color(0xFFFEE2E2), textColor: danger),
       ]),
       const SizedBox(height: 8),
       Text(need.title, style: bold(20)),

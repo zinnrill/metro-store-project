@@ -3,11 +3,11 @@ import 'dart:typed_data';
 class Listing {
   Listing({required this.id, required this.title, required this.price, required this.category,
       required this.isService, required this.seller, required this.major, required this.description,
-      this.condition, this.serviceTerms, this.image, this.photo, this.mine = false});
+      this.condition, this.serviceTerms, this.image, this.photo, this.photoUrl, this.mine = false});
   final String id, title, category, seller, major, description;
   final int price;
   final bool isService, mine;
-  final String? condition, serviceTerms, image;
+  final String? condition, serviceTerms, image, photoUrl;
   final Uint8List? photo;
   bool sold = false;
   DateTime posted = DateTime.now();
@@ -25,6 +25,7 @@ class Listing {
         'condition': condition,
         'serviceTerms': serviceTerms,
         'image': image,
+        'photoUrl': photoUrl,
         'mine': mine,
         'sold': sold,
         'posted': posted.toIso8601String(),
@@ -42,6 +43,7 @@ class Listing {
         condition: j['condition'] as String?,
         serviceTerms: j['serviceTerms'] as String?,
         image: j['image'] as String?,
+        photoUrl: j['photoUrl'] as String?,
         mine: j['mine'] as bool,
       )
         ..sold = j['sold'] as bool
@@ -52,16 +54,23 @@ class NeedRequest {
   NeedRequest({required this.id, required this.title, required this.budget, required this.category,
       required this.isService, required this.requester, required this.major, required this.description,
       required this.deadline, this.serviceType, this.duration, this.neededAt, this.image, this.photo,
-      this.mine = false});
+      this.photoUrl, this.mine = false});
   final String id, title, category, requester, major, description;
   final int budget;
   final bool isService, mine;
   final DateTime deadline;
   final DateTime? neededAt;
-  final String? serviceType, duration, image;
+  final String? serviceType, duration, image, photoUrl;
   final Uint8List? photo;
   bool fulfilled = false;
   int offerCount = 0;
+
+  /// Mendesak: belum terpenuhi dan tenggatnya tinggal 3 hari atau kurang (aturan yang sama dengan backend).
+  bool get urgent {
+    if (fulfilled) return false;
+    final left = deadline.difference(DateTime.now());
+    return !left.isNegative && left <= const Duration(days: 3);
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -77,6 +86,7 @@ class NeedRequest {
         'serviceType': serviceType,
         'duration': duration,
         'image': image,
+        'photoUrl': photoUrl,
         'mine': mine,
         'fulfilled': fulfilled,
         'offerCount': offerCount,
@@ -96,6 +106,7 @@ class NeedRequest {
         serviceType: j['serviceType'] as String?,
         duration: j['duration'] as String?,
         image: j['image'] as String?,
+        photoUrl: j['photoUrl'] as String?,
         mine: j['mine'] as bool,
       )
         ..fulfilled = j['fulfilled'] as bool
@@ -108,7 +119,7 @@ enum MsgStatus { pending, accepted, rejected, countered }
 
 class Message {
   Message(this.type, {this.text = '', this.mine = false, this.price, this.cod,
-      this.status = MsgStatus.pending, DateTime? time}) : time = time ?? DateTime.now();
+      this.status = MsgStatus.pending, DateTime? time, this.id, this.refId}) : time = time ?? DateTime.now();
   final MsgType type;
   final String text;
   final bool mine;
@@ -116,6 +127,9 @@ class Message {
   final Cod? cod;
   final DateTime time;
   MsgStatus status;
+
+  /// Hanya dari server: id pesan, dan id penawaran atau usulan COD yang dibawa pesan ini.
+  final int? id, refId;
 
   Map<String, dynamic> toJson() => {
         'type': type.name,
@@ -155,12 +169,22 @@ class Conversation {
   final String id, title, peer;
   final int basePrice;
   final bool peerIsSeller;
-  final Listing? listing;
-  final NeedRequest? need;
+  Listing? listing; // dengan server bisa berganti dari versi ringkas ke iklan lengkap
+  NeedRequest? need;
   final List<Message> messages = [];
   int? agreedPrice;
   Cod? agreedCod;
-  bool get closed => (listing?.sold ?? false) || (need?.fulfilled ?? false);
+
+  /// Dengan server, status tutup mengikuti jawaban server; tanpa server dihitung dari iklan atau kebutuhannya.
+  bool get closed => serverClosed ?? ((listing?.sold ?? false) || (need?.fulfilled ?? false));
+
+  // Hanya dipakai bila app tersambung ke server (percakapan ini tidak disimpan di HP).
+  int? serverId; // id percakapan di server; null bila belum tersambung
+  bool? serverClosed;
+  bool loaded = false; // pesan sudah pernah dimuat dari server
+  String syncToken = ''; // penanda perubahan terakhir dari server
+  int unread = 0; // jumlah pesan lawan yang belum dibaca
+  Future<void>? connecting; // proses membuka percakapan di server
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -206,13 +230,17 @@ class Notice {
 
 class User {
   User({required this.name, required this.nim, required this.email, this.faculty = '-', this.program = '-',
-      this.organizations = const [], this.experiences = const [], this.note = '', this.termsAcceptedAt});
+      this.organizations = const [], this.experiences = const [], this.note = '', this.termsAcceptedAt, this.id});
   String name, note;
   final String nim, email, faculty, program;
   final List<String> organizations, experiences;
   final DateTime? termsAcceptedAt;
 
+  /// Id akun di server (null bila tanpa server).
+  final int? id;
+
   Map<String, dynamic> toJson() => {
+        'id': id,
         'name': name,
         'nim': nim,
         'email': email,
@@ -225,6 +253,7 @@ class User {
       };
 
   factory User.fromJson(Map<String, dynamic> j) => User(
+        id: j['id'] as int?,
         name: j['name'] as String,
         nim: j['nim'] as String,
         email: j['email'] as String,

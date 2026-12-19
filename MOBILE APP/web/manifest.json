@@ -1,11 +1,11 @@
 {
-    "name": "metro_store",
-    "short_name": "metro_store",
+    "name": "Metro Store",
+    "short_name": "Metro Store",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1A5C2E",
+    "theme_color": "#1D8644",
+    "description": "Marketplace mahasiswa Universitas Andalas.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

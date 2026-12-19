@@ -36,7 +36,7 @@ class LobbyScreen extends StatelessWidget {
         child: Panel(color: const Color(0xFFEFF6EA), padding: 18, children: [
           Center(child: emoji(icon, 30)),
           const SizedBox(height: 8),
-          Center(child: Text(title, style: bold(16, green))),
+          Center(child: Text(title, style: bold(16, green), maxLines: 1, overflow: TextOverflow.ellipsis)),
         ]),
       );
 
@@ -157,14 +157,17 @@ class _LoginState extends State<LoginScreen> {
           Text('Masuk ke akun Metro Store Anda untuk mulai jual beli di kampus.', style: grey(13)),
           const SizedBox(height: 16),
           ..._providers(context),
-          _Field('Nama lengkap', name, hint: 'Masukkan nama lengkap'),
-          _Field('NIM', nim, hint: 'Masukkan NIM mahasiswa', keyboard: TextInputType.number),
+          // Dengan server, nama dan NIM diambil dari akun (GET /me), jadi cukup email dan password.
+          if (!Api.enabled) ...[
+            _Field('Nama lengkap', name, hint: 'Masukkan nama lengkap'),
+            _Field('NIM', nim, hint: 'Masukkan NIM mahasiswa', keyboard: TextInputType.number),
+          ],
           _Field('Email mahasiswa', email, hint: 'nama@student.unand.ac.id', keyboard: TextInputType.emailAddress),
           _Field('Password', password, hint: 'Masukkan password (minimal $_minPassword karakter)', keyboard: TextInputType.visiblePassword, obscure: true),
           FilledButton(
             onPressed: () {
-              if (name.text.trim().isEmpty || nim.text.trim().isEmpty || !_validEmail(email.text)) {
-                return toast(context, 'Lengkapi nama, NIM, dan email.');
+              if (!_validEmail(email.text) || (!Api.enabled && (name.text.trim().isEmpty || nim.text.trim().isEmpty))) {
+                return toast(context, Api.enabled ? 'Isi email mahasiswa yang valid.' : 'Lengkapi nama, NIM, dan email.');
               }
               if (password.text.length < _minPassword) return toast(context, 'Password minimal $_minPassword karakter.');
               _enter(context, User(name: name.text.trim(), nim: nim.text.trim(), email: email.text.trim()), isNew: false, password: password.text);
@@ -251,13 +254,13 @@ class _RegisterState extends State<RegisterScreen> {
 
   List<Widget> study() {
     final q = search.text.toLowerCase();
-    final programs = (faculties[faculty] ?? const <String>[]).where((p) => p == program || p.toLowerCase().contains(q)).toList();
+    final programs = (Reference.facultyPrograms[faculty] ?? const <String>[]).where((p) => p == program || p.toLowerCase().contains(q)).toList();
     return [
       Text('Fakultas', style: bold(13)),
       DropdownButtonFormField<String>(
         isExpanded: true,
         initialValue: faculty,
-        items: [for (final f in faculties.keys) DropdownMenuItem(value: f, child: Text(f, overflow: TextOverflow.ellipsis))],
+        items: [for (final f in Reference.facultyPrograms.keys) DropdownMenuItem(value: f, child: Text(f, overflow: TextOverflow.ellipsis))],
         onChanged: (v) => setState(() {
           faculty = v;
           program = null;
@@ -291,11 +294,11 @@ class _RegisterState extends State<RegisterScreen> {
           child: Material(
             type: MaterialType.transparency,
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 8), children: [
-              for (final o in organizations)
+              for (final o in Reference.orgs)
                 check(o, chosen.contains(o), (v) {
                   v ? chosen.add(o) : chosen.remove(o);
                   if (v) none = false;
-                }, sub: organizationInfo[o], strong: true),
+                }, sub: Reference.orgInfo[o], strong: true),
             ]),
           ),
         ),
