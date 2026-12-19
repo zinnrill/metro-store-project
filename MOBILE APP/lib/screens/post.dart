@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../api.dart';
 import '../data.dart';
 import '../rules.dart';
 import '../state.dart';
@@ -202,7 +203,7 @@ class _PostState extends State<PostForm> {
                 icon: const Icon(Icons.keyboard_arrow_down, size: 18),
                 hint: Text(isService ? 'Pilih kategori jasa' : 'Pilih kategori barang', style: grey(13)),
                 items: [
-                  for (final c in isService ? serviceCategories : goodsCategories)
+                  for (final c in isService ? Reference.services : Reference.goods)
                     DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 13))),
                 ],
                 onChanged: (v) => category = v,

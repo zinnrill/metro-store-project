@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Izin internet untuk mode server (API_URL). Tanpa izin ini APK release tidak bisa menghubungi backend.
+         Build debug sudah memilikinya lewat src/debug. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="metro_store"
+        android:label="Metro Store"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

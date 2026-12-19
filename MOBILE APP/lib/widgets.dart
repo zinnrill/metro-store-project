@@ -279,14 +279,17 @@ class FileField extends StatelessWidget {
       );
 }
 
+/// Foto kartu. Urutan pakai: gambar bawaan app (asset), foto dari HP (bytes), foto dari server (url).
 class Photo extends StatelessWidget {
-  const Photo({super.key, this.asset, this.bytes, this.ratio = 1.55});
-  final String? asset;
+  const Photo({super.key, this.asset, this.bytes, this.url, this.ratio = 1.55});
+  final String? asset, url;
   final Uint8List? bytes;
   final double ratio;
   @override
   Widget build(BuildContext context) {
-    Widget child = Container(color: mist, child: const Icon(Icons.image_outlined, color: green));
+    final placeholder = Container(color: mist, child: const Icon(Icons.image_outlined, color: green));
+    Widget child = placeholder;
+    if (url != null) child = Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
     if (bytes != null) child = Image.memory(bytes!, fit: BoxFit.cover);
     if (asset != null) {
       child = Image.asset('assets/images/$asset.png',
@@ -447,7 +450,7 @@ class Shell extends StatelessWidget {
                     hasScrollBody: false, child: Align(alignment: Alignment.bottomCenter, child: AppFooter())),
             ]),
           ),
-          if (bottom != null) bottom!,
+          ?bottom,
           if (bottom != null && !keyboard) const AppFooter(),
         ]),
       ),

@@ -23,6 +23,7 @@ class ChatListScreen extends StatelessWidget {
           Wrap(spacing: 6, children: [
             Tag(c.peerIsSeller ? 'Kamu PEMBELI' : 'Kamu PENJUAL'),
             Tag(c.listing != null ? 'MARKET' : 'NEED', color: mist, textColor: muted),
+            if (c.unread > 0) Tag('${c.unread} baru', color: green, textColor: Colors.white),
           ]),
         ]),
     ]);
@@ -49,13 +50,22 @@ class ChatScreen extends StatefulWidget {
 class _ChatState extends State<ChatScreen> {
   final input = TextEditingController();
   final scroll = ScrollController();
+  late final AppState _app;
   int seen = 0;
   Conversation get chat => widget.chat;
 
   @override
   void initState() {
     super.initState();
+    _app = context.read<AppState>();
+    _app.viewing(chat); // dengan server: pesan masuk selama chat terbuka langsung ditandai dibaca
     if (widget.offerNow) WidgetsBinding.instance.addPostFrameCallback((_) => offer());
+  }
+
+  @override
+  void dispose() {
+    _app.viewing(null);
+    super.dispose();
   }
 
   Future<void> offer() async {
