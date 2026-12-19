@@ -78,7 +78,7 @@ class ListingTest extends TestCase
             ->assertJsonPath('data.price', 120000)
             ->assertJsonPath('data.type', 'goods')
             ->assertJsonPath('data.category', 'Buku')
-            ->assertJsonPath('data.condition', 'Baik')
+            ->assertJsonPath('data.condition', 'Bekas · Baik')
             ->assertJsonPath('data.category_id', Category::where('name', 'Buku')->firstOrFail()->id)
             ->assertJsonPath('data.status', 'available')
             ->assertJsonPath('data.seller.id', $user->id);
@@ -132,7 +132,7 @@ class ListingTest extends TestCase
         $this->getJson('/api/listings?min_price=100&max_price=10')->assertUnprocessable();
         $this->getJson('/api/listings?per_page=101')->assertUnprocessable();
         $this->getJson('/api/listings/'.$expensive->id)->assertOk();
-        $this->getJson('/api/listings/'.$completed->id)->assertNotFound();
+        $this->getJson('/api/listings/'.$completed->id)->assertOk()->assertJsonPath('data.status', 'completed');
     }
 
     public function test_my_listings_include_only_owner_and_completed_items(): void
@@ -207,15 +207,79 @@ class ListingTest extends TestCase
         $response = $this->withHeader('Accept', 'application/json')->post('/api/listings',
             $this->payload(['category' => null, 'category_id' => $goods->id, 'condition' => 'Layak']))
             ->assertCreated()->assertJsonPath('data.category_id', $goods->id)
-            ->assertJsonPath('data.condition', 'Layak');
+            ->assertJsonPath('data.condition', 'Bekas · Layak');
         $id = $response->json('data.id');
         $this->putJson('/api/listings/'.$id, ['category_id' => $goods->id, 'condition' => 'Baik'])
-            ->assertOk()->assertJsonPath('data.condition', 'Baik');
+            ->assertOk()->assertJsonPath('data.condition', 'Bekas · Baik');
         $this->putJson('/api/listings/'.$id, ['category_id' => $service->id])
             ->assertUnprocessable()->assertJsonStructure(['errors' => ['category_id']]);
         $this->withHeader('Accept', 'application/json')->post('/api/listings',
             $this->payload(['category_id' => $service->id]))
             ->assertUnprocessable()->assertJsonStructure(['errors' => ['category_id']]);
+    }
+
+    public function test_condition_tiers_round_trip_and_filter_independently(): void
+    {
+        Sanctum::actingAs($this->user());
+        $cases = [
+            'Baru' => 'Baru',
+            'Bekas · Baik' => 'Bekas · Baik',
+            'Bekas · Layak' => 'Bekas · Layak',
+            'Baik' => 'Bekas · Baik',
+            'Layak' => 'Bekas · Layak',
+            'Bekas - Sangat Baik' => 'Bekas · Baik',
+            'Bekas - Baik' => 'Bekas · Layak',
+        ];
+        foreach ($cases as $input => $expected) {
+            $id = $this->withHeader('Accept', 'application/json')->post('/api/listings',
+                $this->payload(['condition' => $input]))
+                ->assertCreated()->assertJsonPath('data.condition', $expected)->json('data.id');
+            $this->assertDatabaseHas('listings', ['id' => $id, 'condition' => $expected]);
+            $this->getJson('/api/listings/'.$id)->assertOk()->assertJsonPath('data.condition', $expected);
+        }
+        foreach (['Baru' => 1, 'Bekas · Baik' => 3, 'Bekas · Layak' => 3] as $condition => $count) {
+            $this->getJson('/api/listings?condition='.rawurlencode($condition))
+                ->assertOk()->assertJsonCount($count, 'data')->assertJsonPath('data.0.condition', $condition);
+        }
+        $legacy = $this->listing($this->user(), ['condition' => 'Baik']);
+        $this->getJson('/api/listings/'.$legacy->id)->assertOk()->assertJsonPath('data.condition', 'Bekas · Baik');
+        $this->getJson('/api/listings?condition=Baik')->assertOk()->assertJsonCount(4, 'data');
+        $id = $this->withHeader('Accept', 'application/json')->post('/api/listings', $this->payload())
+            ->assertCreated()->json('data.id');
+        $this->putJson('/api/listings/'.$id, ['condition' => 'Baru'])
+            ->assertOk()->assertJsonPath('data.condition', 'Baru');
+        $this->assertDatabaseHas('listings', ['id' => $id, 'condition' => 'Baru']);
+        $this->putJson('/api/listings/'.$id, ['condition' => 'unknown'])->assertUnprocessable();
+    }
+
+    public function test_completed_listing_can_be_browsed_but_not_traded(): void
+    {
+        $owner = $this->user();
+        $available = $this->listing($owner);
+        $sold = $this->listing($owner);
+        $sold->status = Listing::STATUS_COMPLETED;
+        $sold->save();
+        $deleted = $this->listing($owner);
+        $deleted->delete();
+        $inactive = $this->user();
+        $hidden = $this->listing($inactive);
+        $inactive->status = User::STATUS_SUSPENDED;
+        $inactive->save();
+        Sanctum::actingAs($this->user());
+        $this->getJson('/api/listings')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $available->id);
+        $this->getJson('/api/listings?status=all')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/listings?status=completed')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $sold->id)->assertJsonPath('data.0.status', 'completed');
+        $this->getJson('/api/listings?status=available')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/listings?status=invalid')->assertUnprocessable();
+        $this->getJson('/api/listings/'.$sold->id)->assertOk()->assertJsonPath('data.status', 'completed');
+        $this->getJson('/api/listings/'.$deleted->id)->assertNotFound();
+        $this->getJson('/api/listings/'.$hidden->id)->assertNotFound();
+        $this->postJson('/api/conversations', ['listing_id' => $sold->id])->assertConflict();
+        $this->putJson('/api/listings/'.$sold->id, ['title' => 'Tidak sah'])->assertNotFound();
+        Sanctum::actingAs($owner);
+        $this->getJson('/api/me/listings?status=all')->assertOk()->assertJsonCount(2, 'data');
     }
 
     public function test_description_maximum_is_5000_characters(): void
