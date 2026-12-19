@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class DealService
 {
-    public function __construct(private ConversationService $chat) {}
+    public function __construct(private ConversationService $chat, private InAppNotificationService $notifications) {}
 
     public function offer(User $user, int $id, array $data): Offer
     {
@@ -57,6 +57,11 @@ class DealService
             } else {
                 $conversation->touch();
             }
+            $this->notifications->peer($conversation, (int) $user->id,
+                $accept ? 'offer_accepted' : 'offer_rejected',
+                $accept ? 'Penawaran disetujui' : 'Penawaran ditolak',
+                $accept ? 'Penawaran harga kamu disetujui.' : 'Penawaran harga kamu ditolak.',
+                ['offer_id' => (int) $offer->id]);
             return $offer;
         });
     }
@@ -107,6 +112,11 @@ class DealService
             } else {
                 $conversation->touch();
             }
+            $this->notifications->peer($conversation, (int) $user->id,
+                $approve ? 'cod_approved' : 'cod_rejected',
+                $approve ? 'Jadwal COD disetujui' : 'Jadwal COD ditolak',
+                $approve ? 'Jadwal COD disetujui dan iklan ditandai selesai.' : 'Usulan jadwal COD kamu ditolak.',
+                ['cod_proposal_id' => (int) $proposal->id, 'context_status' => $context->status]);
             return [$proposal, $context->status];
         });
     }
