@@ -65,6 +65,16 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class);
+    }
+
+    public function inAppNotifications(): HasMany
+    {
+        return $this->hasMany(InAppNotification::class);
+    }
+
     public function isActive(): bool
     {
         return ($this->status ?? self::STATUS_ACTIVE) === self::STATUS_ACTIVE;

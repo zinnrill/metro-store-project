@@ -15,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 class ConversationService
 {
+    public function __construct(private InAppNotificationService $notifications) {}
+
     public function query(User $user): Builder
     {
         return Conversation::query()->forUser($user->id)
@@ -77,6 +79,7 @@ class ConversationService
     {
         $message = $conversation->messages()->create($data);
         $conversation->touch();
+        $this->notifications->message($conversation, $message);
         return $message->load(['sender', 'offer', 'codProposal']);
     }
 
