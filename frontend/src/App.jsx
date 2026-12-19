@@ -1,5 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MARKET_ITEMS, formatRupiah } from './data/mockData';
+import { resolveInitialItemImage } from './data/imageOverrides';
+import { getAuthToken, setAuthToken } from './api/client';
+import { getMe, logout as logoutApi } from './api/auth';
+import { createListing, deleteListing, fetchListings } from './api/listings';
+import { createNeed, deleteNeed, fetchNeeds } from './api/needs';
+import {
+  createConversation,
+  fetchConversations,
+  fetchConversationMessages,
+  markConversationRead,
+  sendConversationMessage,
+} from './api/chat';
+import {
+  acceptOffer,
+  createConversationOffer,
+  rejectOffer,
+} from './api/offers';
+import { createCodProposal, fetchMyCodSchedules } from './api/cod';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { CodModal } from './components/CodModal';
@@ -238,6 +256,17 @@ const INITIAL_NOTIFICATIONS = [
   { id: 'notif-6', message: 'Pesan baru dari Dimas A.', read: false, createdAt: 0 },
 ];
 
+function isLocalThreadId(id) {
+  return /^(t-|t1$|t2$|t-need-|t-need-chat-)/i.test(String(id || ''));
+}
+
+function normalizeMarketList(list) {
+  return (Array.isArray(list) ? list : []).map((item) => ({
+    ...item,
+    image: resolveInitialItemImage(item, item.image),
+  }));
+}
+
 function buildHashFromState(authScreen, activePage) {
   if (authScreen === 'login') return '#/login';
   if (authScreen === 'register') return '#/register';
@@ -342,13 +371,38 @@ function computeInitials(nameStr) {
   );
 }
 
+function normalizeProfile(rawUser = {}, fallback = DEFAULT_PROFILE) {
+  const merged = {
+    ...fallback,
+    ...rawUser,
+    major: rawUser?.major ?? rawUser?.program ?? fallback?.major ?? '-',
+    organization:
+      rawUser?.organization ??
+      (Array.isArray(rawUser?.organizations) && rawUser.organizations.length > 0
+        ? rawUser.organizations.join(', ')
+        : fallback?.organization ?? '-'),
+    experience:
+      rawUser?.experience ??
+      (Array.isArray(rawUser?.experiences) && rawUser.experiences.length > 0
+        ? rawUser.experiences.join(', ')
+        : fallback?.experience ?? '-'),
+    termsAcceptedAt:
+      rawUser?.termsAcceptedAt ??
+      rawUser?.terms_accepted_at ??
+      fallback?.termsAcceptedAt ??
+      '',
+  };
+  merged.initials = rawUser?.initials || computeInitials(merged.name);
+  return merged;
+}
+
 function loadInitialState() {
   if (typeof window === 'undefined') {
     return {
       authScreen: 'landing',
       activePage: 'home',
       profile: DEFAULT_PROFILE,
-      marketItems: MARKET_ITEMS,
+      marketItems: normalizeMarketList(MARKET_ITEMS),
       myMarketIds: [],
       needs: INITIAL_NEEDS,
       myNeedIds: [],
@@ -371,19 +425,17 @@ function loadInitialState() {
   }
 
   const saved = savedKey ? readAccountData(savedKey) : null;
-  const mergedProfile = {
-    ...DEFAULT_PROFILE,
-    ...(saved?.profile || {}),
-  };
-  mergedProfile.initials =
-    saved?.profile?.initials || computeInitials(mergedProfile.name);
+  const mergedProfile = normalizeProfile(saved?.profile || {}, DEFAULT_PROFILE);
 
   const loadedThreads =
     Array.isArray(saved?.threads) && saved.threads.length > 0
       ? saved.threads.map(hydrateThread)
       : INITIAL_THREADS;
 
-  const hasActiveSession = Boolean(saved && saved.authScreen === 'app');
+  const hasApiToken = Boolean(getAuthToken());
+  const hasActiveSession = Boolean(
+    (saved && saved.authScreen === 'app') || hasApiToken
+  );
   const hashRoute = parseHashRoute(window.location.hash);
 
   let initialAuthScreen = hasActiveSession ? 'app' : 'landing';
@@ -410,8 +462,8 @@ function loadInitialState() {
     profile: mergedProfile,
     marketItems:
       Array.isArray(saved?.marketItems) && saved.marketItems.length > 0
-        ? saved.marketItems
-        : MARKET_ITEMS,
+        ? normalizeMarketList(saved.marketItems)
+        : normalizeMarketList(MARKET_ITEMS),
     myMarketIds: Array.isArray(saved?.myMarketIds) ? saved.myMarketIds : [],
     needs:
       Array.isArray(saved?.needs) && saved.needs.length > 0
@@ -458,10 +510,106 @@ export default function App() {
   const [activeThreadId, setActiveThreadId] = useState(boot.activeThreadId);
   const [codModalThread, setCodModalThread] = useState(null);
   const [offerModalNeed, setOfferModalNeed] = useState(null);
+  const [offerModalItem, setOfferModalItem] = useState(null);
   const [codSchedules, setCodSchedules] = useState(boot.codSchedules);
   const [notifications, setNotifications] = useState(boot.notifications);
 
   const isSyncingFromHashRef = useRef(false);
+
+  // Sync profil & validasi token Sanctum saat masuk app
+  useEffect(() => {
+    if (authScreen !== 'app' || !getAuthToken()) return;
+    let active = true;
+
+    getMe()
+      .then((res) => {
+        if (!active) return;
+        const meData = res?.user || res?.data || res;
+        if (meData && typeof meData === 'object' && (meData.email || meData.id)) {
+          setProfile((prev) => normalizeProfile(meData, prev));
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err?.status === 401) {
+          setAuthToken('');
+          setAuthScreen('login');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authScreen]);
+
+  // Fetch katalog MARKET, NEED, CHAT, & jadwal COD dari API Laravel (dengan fallback lokal)
+  useEffect(() => {
+    if (authScreen !== 'app') return;
+    let active = true;
+
+    fetchListings({ sort: 'newest' })
+      .then((list) => {
+        if (!active || list.length === 0) return;
+        setMarketItems(normalizeMarketList(list));
+      })
+      .catch(() => {});
+
+    fetchNeeds()
+      .then((list) => {
+        if (!active || list.length === 0) return;
+        setNeeds(list);
+      })
+      .catch(() => {});
+
+    fetchConversations()
+      .then((list) => {
+        if (!active || list.length === 0) return;
+        const hydrated = list.map(hydrateThread);
+        setThreads(hydrated);
+        setActiveThreadId((prev) => {
+          const exists = hydrated.some((t) => String(t.id) === String(prev));
+          return exists ? prev : hydrated[0]?.id || 't1';
+        });
+      })
+      .catch(() => {});
+
+    fetchMyCodSchedules()
+      .then((list) => {
+        if (!active || list.length === 0) return;
+        setCodSchedules(list);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [authScreen]);
+
+  // Sinkronkan pesan & status baca saat membuka thread aktif di halaman Chat
+  useEffect(() => {
+    if (authScreen !== 'app' || activePage !== 'chat' || !activeThreadId) return;
+    if (!getAuthToken() || isLocalThreadId(activeThreadId)) return;
+    let active = true;
+
+    markConversationRead(activeThreadId).catch(() => {});
+
+    fetchConversationMessages(activeThreadId)
+      .then((msgs) => {
+        if (!active || !Array.isArray(msgs) || msgs.length === 0) return;
+        setThreads((prev) =>
+          prev.map((t) =>
+            String(t.id) === String(activeThreadId)
+              ? hydrateThread({ ...t, messages: msgs })
+              : hydrateThread(t)
+          )
+        );
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [authScreen, activePage, activeThreadId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -528,6 +676,12 @@ export default function App() {
     document.title = `${pageLabel} — Metro Store`;
   }, [authScreen, activePage, selectedItem, selectedNeed]);
 
+  // Reset scroll ke paling atas setiap ganti layar, halaman, atau item detail
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [authScreen, activePage, selectedItem?.id, selectedNeed?.id]);
+
   useEffect(() => {
     writeRegisteredUsers(registeredUsers);
   }, [registeredUsers]);
@@ -544,8 +698,8 @@ export default function App() {
       setMarketItems(
         Array.isArray(accountSaved.marketItems) &&
           accountSaved.marketItems.length > 0
-          ? accountSaved.marketItems
-          : MARKET_ITEMS
+          ? normalizeMarketList(accountSaved.marketItems)
+          : normalizeMarketList(MARKET_ITEMS)
       );
       setMyMarketIds(
         Array.isArray(accountSaved.myMarketIds) ? accountSaved.myMarketIds : []
@@ -583,7 +737,7 @@ export default function App() {
       );
       setActivePage(accountSaved.activePage || 'home');
     } else {
-      setMarketItems(MARKET_ITEMS);
+      setMarketItems(normalizeMarketList(MARKET_ITEMS));
       setMyMarketIds([]);
       setNeeds(INITIAL_NEEDS);
       setMyNeedIds([]);
@@ -671,15 +825,15 @@ export default function App() {
       };
     }
 
-    const initials = computeInitials(cleanName);
-    const newUser = {
-      ...DEFAULT_PROFILE,
-      ...registered,
-      name: cleanName,
-      nim: cleanNim,
-      email: cleanEmail,
-      initials,
-    };
+    const newUser = normalizeProfile(
+      {
+        ...registered,
+        name: cleanName,
+        nim: cleanNim,
+        email: cleanEmail,
+      },
+      DEFAULT_PROFILE
+    );
 
     setRegisteredUsers((prev) => [...prev, newUser]);
     setProfile(newUser);
@@ -689,10 +843,55 @@ export default function App() {
   };
 
   const handleLoginUser = (credentials) => {
-    const cleanName = String(credentials?.name || '').trim().toLowerCase();
-    const cleanNim = String(credentials?.nim || '').trim();
+    const hasAuthenticatedPayload = Boolean(
+      credentials?.token || credentials?.id || credentials?.authenticated
+    );
     const cleanEmail = String(credentials?.email || '').trim().toLowerCase();
+    const cleanNim = String(credentials?.nim || '').trim();
 
+    if (hasAuthenticatedPayload && (cleanEmail || cleanNim)) {
+      const existing = registeredUsers.find((u) => {
+        const matchEmail =
+          cleanEmail && String(u.email || '').trim().toLowerCase() === cleanEmail;
+        const matchNim = cleanNim && String(u.nim || '').trim() === cleanNim;
+        return matchEmail || matchNim;
+      });
+
+      const mergedUser = normalizeProfile(
+        {
+          ...existing,
+          ...credentials,
+          email: credentials.email || existing?.email || '',
+          nim: credentials.nim || existing?.nim || '',
+          name: credentials.name || existing?.name || 'Mahasiswa Unand',
+        },
+        DEFAULT_PROFILE
+      );
+
+      if (credentials.token) {
+        setAuthToken(credentials.token);
+      }
+
+      setRegisteredUsers((prev) => {
+        const idx = prev.findIndex(
+          (u) =>
+            (cleanEmail &&
+              String(u.email || '').trim().toLowerCase() === cleanEmail) ||
+            (cleanNim && String(u.nim || '').trim() === cleanNim)
+        );
+        if (idx === -1) return [mergedUser, ...prev];
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], ...mergedUser };
+        return copy;
+      });
+
+      setProfile(mergedUser);
+      setAuthScreen('app');
+      setActivePage('home');
+      return { ok: true };
+    }
+
+    const cleanName = String(credentials?.name || '').trim().toLowerCase();
     if (!cleanNim && !cleanEmail) {
       return {
         ok: false,
@@ -724,17 +923,19 @@ export default function App() {
       };
     }
 
-    setProfile({
-      ...DEFAULT_PROFILE,
-      ...foundUser,
-      initials: foundUser.initials || computeInitials(foundUser.name),
-    });
+    setProfile(normalizeProfile(foundUser, DEFAULT_PROFILE));
     setAuthScreen('app');
     setActivePage('home');
     return { ok: true };
   };
 
-  const handleLogoutUser = () => {
+  const handleLogoutUser = async () => {
+    try {
+      await logoutApi();
+    } catch {
+      setAuthToken('');
+    }
+
     try {
       window.localStorage.removeItem(LAST_ACCOUNT_KEY);
     } catch {
@@ -788,7 +989,10 @@ export default function App() {
   };
 
   const handleSelectItem = (item) => {
-    setSelectedItem(item);
+    setSelectedItem({
+      ...item,
+      image: resolveInitialItemImage(item, item.image),
+    });
     setActivePage('product-detail');
   };
 
@@ -797,8 +1001,13 @@ export default function App() {
     setActivePage('need-detail');
   };
 
-  const handleDeleteMarketItem = (itemId) => {
+  const handleDeleteMarketItem = async (itemId) => {
     if (!itemId) return;
+    try {
+      await deleteListing(itemId);
+    } catch {
+      // Tetap hapus dari state lokal jika endpoint belum mengizinkan/offline
+    }
     setMarketItems((prev) => prev.filter((item) => item.id !== itemId));
     setMyMarketIds((prev) => prev.filter((id) => id !== itemId));
     setFavorites((prev) => prev.filter((id) => id !== itemId));
@@ -811,8 +1020,13 @@ export default function App() {
     }
   };
 
-  const handleDeleteNeedItem = (needId) => {
+  const handleDeleteNeedItem = async (needId) => {
     if (!needId) return;
+    try {
+      await deleteNeed(needId);
+    } catch {
+      // Tetap hapus dari state lokal jika endpoint belum mengizinkan/offline
+    }
     setNeeds((prev) => prev.filter((need) => need.id !== needId));
     setMyNeedIds((prev) => prev.filter((id) => id !== needId));
 
@@ -824,7 +1038,7 @@ export default function App() {
     }
   };
 
-  const handleStartChatWithItem = (item, initialOfferAmount = null) => {
+  const handleStartChatWithItem = async (item, initialOfferAmount = null) => {
     const existing = hydratedThreads.find((t) => t.itemTitle === item.title);
     const nowTime = new Date().toTimeString().slice(0, 5);
 
@@ -852,12 +1066,17 @@ export default function App() {
               : hydrateThread(t)
           )
         );
+        if (getAuthToken() && !isLocalThreadId(existing.id)) {
+          createConversationOffer(existing.id, {
+            amount: initialOfferAmount,
+          }).catch(() => {});
+        }
       }
       setActivePage('chat');
       return;
     }
 
-    const newThreadId = `t-${Date.now()}`;
+    const tempThreadId = `t-${Date.now()}`;
     const messages = initialOfferAmount
       ? [
           {
@@ -879,9 +1098,10 @@ export default function App() {
           },
         ];
 
+    // Optimistic: langsung buat thread & pindah ke Chat tanpa menunggu API
     setThreads((prev) => [
       hydrateThread({
-        id: newThreadId,
+        id: tempThreadId,
         peerName: item.seller,
         roleLabel: 'Pembeli',
         context: 'MARKET',
@@ -892,11 +1112,44 @@ export default function App() {
       }),
       ...prev,
     ]);
-    setActiveThreadId(newThreadId);
+    setActiveThreadId(tempThreadId);
     setActivePage('chat');
+
+    if (getAuthToken() && item?.id) {
+      try {
+        const createdConv = await createConversation({
+          context: 'MARKET',
+          listing_id: item.id,
+        });
+        const realId = createdConv?.id;
+        if (realId) {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === tempThreadId
+                ? hydrateThread({ ...t, id: realId })
+                : hydrateThread(t)
+            )
+          );
+          setActiveThreadId((prev) => (prev === tempThreadId ? realId : prev));
+
+          if (initialOfferAmount) {
+            createConversationOffer(realId, { amount: initialOfferAmount }).catch(
+              () => {}
+            );
+          } else {
+            sendConversationMessage(
+              realId,
+              `Halo ${item.seller}, apakah ${item.title} masih tersedia?`
+            ).catch(() => {});
+          }
+        }
+      } catch {
+        // Fallback ke thread lokal
+      }
+    }
   };
 
-  const handleContactNeedRequester = (need) => {
+  const handleContactNeedRequester = async (need) => {
     if (!need) return;
     const requesterName = need.requester || 'Pemohon';
     const needTitle = need.title || 'Permintaan Need It';
@@ -914,10 +1167,22 @@ export default function App() {
       return;
     }
 
-    const newThreadId = `t-need-chat-${Date.now()}`;
+    let threadId = `t-need-chat-${Date.now()}`;
+    if (getAuthToken() && need?.id) {
+      try {
+        const createdConv = await createConversation({
+          context: 'NEED',
+          need_request_id: need.id,
+        });
+        if (createdConv?.id) threadId = createdConv.id;
+      } catch {
+        // Fallback ke thread lokal
+      }
+    }
+
     setThreads((prev) => [
       hydrateThread({
-        id: newThreadId,
+        id: threadId,
         peerName: requesterName,
         roleLabel: 'Penjual',
         context: 'NEED',
@@ -935,7 +1200,7 @@ export default function App() {
       }),
       ...prev,
     ]);
-    setActiveThreadId(newThreadId);
+    setActiveThreadId(threadId);
     setActivePage('chat');
   };
 
@@ -965,6 +1230,10 @@ export default function App() {
           : hydrateThread(t)
       )
     );
+
+    if (getAuthToken() && !isLocalThreadId(targetThreadId)) {
+      sendConversationMessage(targetThreadId, cleanText).catch(() => {});
+    }
   };
 
   const handleSendOffer = (arg1, arg2) => {
@@ -997,6 +1266,10 @@ export default function App() {
           : hydrateThread(t)
       )
     );
+
+    if (getAuthToken() && !isLocalThreadId(targetThreadId)) {
+      createConversationOffer(targetThreadId, { amount }).catch(() => {});
+    }
   };
 
   const handleRespondOffer = (threadId, offerMsgId, decision) => {
@@ -1005,6 +1278,7 @@ export default function App() {
       (m) => m.id === offerMsgId && m.type === 'offer'
     );
     const decidedAmount = Number(targetOfferMsg?.amount || 0);
+    const rejectionNote = 'Maaf, harganya terlalu jauh dari harapan.';
 
     setThreads((prev) =>
       prev.map((t) => {
@@ -1015,10 +1289,7 @@ export default function App() {
             return {
               ...m,
               status: decision,
-              note:
-                decision === 'Ditolak'
-                  ? 'Maaf, harganya terlalu jauh dari harapan.'
-                  : '',
+              note: decision === 'Ditolak' ? rejectionNote : '',
             };
           }
           return m;
@@ -1046,6 +1317,14 @@ export default function App() {
       })
     );
 
+    if (getAuthToken() && offerMsgId && !isLocalThreadId(offerMsgId)) {
+      if (decision === 'Diterima') {
+        acceptOffer(offerMsgId).catch(() => {});
+      } else if (decision === 'Ditolak') {
+        rejectOffer(offerMsgId, rejectionNote).catch(() => {});
+      }
+    }
+
     if (decision === 'Diterima' && decidedAmount > 0 && targetThread) {
       pushNotification(
         `Harga ${formatRupiah(decidedAmount)} disepakati dengan ${
@@ -1056,19 +1335,18 @@ export default function App() {
   };
 
   const handleSubmitCod = (codPayload) => {
-    setCodSchedules((prev) => [
-      ...prev,
-      {
-        id: `cod-${Date.now()}`,
-        threadId: codPayload.threadId,
-        itemTitle: codPayload.itemTitle,
-        partnerName: codPayload.partnerName,
-        location: codPayload.location,
-        date: codPayload.date,
-        time: codPayload.time,
-        note: codPayload.note || '',
-      },
-    ]);
+    const newSchedule = {
+      id: `cod-${Date.now()}`,
+      threadId: codPayload.threadId,
+      itemTitle: codPayload.itemTitle,
+      partnerName: codPayload.partnerName,
+      location: codPayload.location,
+      date: codPayload.date,
+      time: codPayload.time,
+      note: codPayload.note || '',
+    };
+
+    setCodSchedules((prev) => [...prev, newSchedule]);
 
     setThreads((prev) =>
       prev.map((t) =>
@@ -1089,13 +1367,22 @@ export default function App() {
       )
     );
 
+    if (getAuthToken() && !isLocalThreadId(codPayload.threadId)) {
+      createCodProposal(codPayload.threadId, {
+        location: codPayload.location,
+        date: codPayload.date,
+        time: codPayload.time,
+        note: codPayload.note || '',
+      }).catch(() => {});
+    }
+
     pushNotification(
       `Jadwal COD ${codPayload.itemTitle} di ${codPayload.location} (${codPayload.date}).`
     );
     setCodModalThread(null);
   };
 
-  const handleSubmitNeedOffer = (needArg, offerPriceArg) => {
+  const handleSubmitNeedOffer = async (needArg, offerPriceArg) => {
     const targetNeed = needArg?.need ? needArg.need : needArg;
     const rawOffer =
       offerPriceArg !== undefined ? offerPriceArg : needArg?.amount;
@@ -1132,7 +1419,18 @@ export default function App() {
         String(t.itemTitle || '').toLowerCase() === needTitle.toLowerCase()
     );
 
-    const targetThreadId = existing ? existing.id : `t-need-${Date.now()}`;
+    let targetThreadId = existing ? existing.id : `t-need-${Date.now()}`;
+    if (!existing && getAuthToken() && targetNeed.id) {
+      try {
+        const createdConv = await createConversation({
+          context: 'NEED',
+          need_request_id: targetNeed.id,
+        });
+        if (createdConv?.id) targetThreadId = createdConv.id;
+      } catch {
+        // Fallback ke thread lokal
+      }
+    }
 
     setThreads((prev) => {
       const hydratedPrev = prev.map(hydrateThread);
@@ -1172,23 +1470,52 @@ export default function App() {
       ];
     });
 
+    if (getAuthToken() && !isLocalThreadId(targetThreadId)) {
+      createConversationOffer(targetThreadId, {
+        amount: numericOffer,
+        need_request_id: targetNeed.id,
+      }).catch(() => {});
+    }
+
     setActiveThreadId(targetThreadId);
     pushNotification(`Penawaran baru dikirim untuk ${needTitle}.`);
     setOfferModalNeed(null);
     setActivePage('chat');
   };
 
-  const handlePublishMarket = (newItem) => {
-    setMarketItems((prev) => [newItem, ...prev]);
-    setMyMarketIds((prev) => [newItem.id, ...prev]);
-    setSelectedItem(newItem);
+  const handlePublishMarket = async (newItem) => {
+    let savedItem = {
+      ...newItem,
+      image: resolveInitialItemImage(newItem, newItem.image),
+    };
+    try {
+      const created = await createListing(newItem);
+      if (created?.id) {
+        savedItem = {
+          ...created,
+          image: resolveInitialItemImage(created, created.image || newItem.image),
+        };
+      }
+    } catch {
+      // Tetap simpan ke state lokal jika request gagal
+    }
+    setMarketItems((prev) => [savedItem, ...prev]);
+    setMyMarketIds((prev) => [savedItem.id, ...prev]);
+    setSelectedItem(savedItem);
     setActivePage('product-detail');
   };
 
-  const handlePublishNeed = (newNeed) => {
-    setNeeds((prev) => [newNeed, ...prev]);
-    setMyNeedIds((prev) => [newNeed.id, ...prev]);
-    setSelectedNeed(newNeed);
+  const handlePublishNeed = async (newNeed) => {
+    let savedNeed = newNeed;
+    try {
+      const created = await createNeed(newNeed);
+      if (created?.id) savedNeed = created;
+    } catch {
+      // Tetap simpan ke state lokal jika request gagal
+    }
+    setNeeds((prev) => [savedNeed, ...prev]);
+    setMyNeedIds((prev) => [savedNeed.id, ...prev]);
+    setSelectedNeed(savedNeed);
     setActivePage('need-detail');
   };
 
@@ -1247,13 +1574,15 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f2f9f4] text-[#111827]">
+    <div className="min-h-screen overflow-x-clip bg-[#f2f9f4] text-[#111827]">
       <Navbar
         activePage={activePage}
         onNavigate={(page) => setActivePage(page)}
         unreadCount={unreadCount}
         currentProfile={profile}
-        onLogout={handleLogoutUser}
+        onLogout={() => {
+          void handleLogoutUser();
+        }}
       />
 
       <main className="min-w-0">
@@ -1289,16 +1618,10 @@ export default function App() {
             onDeleteItem={handleDeleteMarketItem}
             onToggleFavorite={handleToggleFavorite}
             onBack={() => setActivePage('marketplace')}
-            onStartChat={(item) => handleStartChatWithItem(item)}
-            onOpenOffer={(item) => {
-              const offerVal = prompt(
-                `Masukkan tawaran harga untuk ${item.title} (Rp):`,
-                String(item.price)
-              );
-              if (offerVal && Number(offerVal) > 0) {
-                handleStartChatWithItem(item, Number(offerVal));
-              }
+            onStartChat={(item) => {
+              void handleStartChatWithItem(item);
             }}
+            onOpenOffer={(item) => setOfferModalItem(item)}
           />
         )}
 
@@ -1326,7 +1649,9 @@ export default function App() {
             onOpenCreateNeed={() => setActivePage('post-need')}
             onPublish={handlePublishNeed}
             onCreateNeed={handlePublishNeed}
-            onContactRequester={handleContactNeedRequester}
+            onContactRequester={(need) => {
+              void handleContactNeedRequester(need);
+            }}
             onOpenOfferModal={(need) => setOfferModalNeed(need)}
           />
         )}
@@ -1337,7 +1662,9 @@ export default function App() {
             canDelete={canDeleteActiveNeed}
             onDeleteNeed={handleDeleteNeedItem}
             onBack={() => setActivePage('need-it')}
-            onContactRequester={handleContactNeedRequester}
+            onContactRequester={(need) => {
+              void handleContactNeedRequester(need);
+            }}
             onOpenOfferModal={(need) => setOfferModalNeed(need)}
           />
         )}
@@ -1419,7 +1746,32 @@ export default function App() {
       <OfferModal
         need={offerModalNeed}
         onClose={() => setOfferModalNeed(null)}
-        onSubmitOffer={handleSubmitNeedOffer}
+        onSubmitOffer={(needArg, offerPriceArg) => {
+          void handleSubmitNeedOffer(needArg, offerPriceArg);
+        }}
+      />
+
+      <OfferModal
+        need={
+          offerModalItem
+            ? {
+                ...offerModalItem,
+                budget: offerModalItem.price,
+                requester: offerModalItem.seller,
+              }
+            : null
+        }
+        onClose={() => setOfferModalItem(null)}
+        onSubmitOffer={(_, offerPriceArg) => {
+          const itemToOffer = offerModalItem;
+          const numericOffer = Number(
+            String(offerPriceArg ?? '').replace(/\D/g, '')
+          );
+          setOfferModalItem(null);
+          if (itemToOffer && numericOffer > 0) {
+            void handleStartChatWithItem(itemToOffer, numericOffer);
+          }
+        }}
       />
     </div>
   );

@@ -1,4 +1,11 @@
 import { useState } from 'react';
+import { loginWithEmail } from '../api/auth';
+
+const DEMO_ACCOUNTS = [
+  { name: 'Pramudya', nim: '2310952047', email: 'pramudya@student.unand.ac.id' },
+  { name: 'Dimas A.', nim: '2110952004', email: 'dimas@student.unand.ac.id' },
+  { name: 'Bima P.', nim: '2110952006', email: 'bima@student.unand.ac.id' },
+];
 
 function GoogleIcon() {
   return (
@@ -33,36 +40,55 @@ export function LoginPage({
   const [name, setName] = useState('');
   const [nim, setNim] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSimulatedLogin = (e) => {
+  const accountChips = registeredUsers.length > 0 ? registeredUsers : DEMO_ACCOUNTS;
+
+  const handleApiLogin = async (e) => {
     e.preventDefault();
-    const cleanName = name.trim();
-    const cleanNim = nim.trim();
     const cleanEmail = email.trim();
+    const cleanPassword = password;
 
-    if (!cleanNim && !cleanEmail) {
-      setErrorMsg('Masukkan NIM atau Email mahasiswa yang sudah terdaftar.');
+    if (!cleanEmail || !cleanPassword) {
+      setErrorMsg('Masukkan email mahasiswa dan password.');
       return;
     }
 
-    const result = onLoginSuccess?.({
-      name: cleanName,
-      nim: cleanNim,
-      email: cleanEmail,
-    });
+    setIsSubmitting(true);
+    setErrorMsg('');
 
-    if (result && result.ok === false) {
-      setErrorMsg(
-        result.message || 'Akun belum terdaftar. Silakan daftar terlebih dahulu.'
-      );
+    try {
+      const authData = await loginWithEmail({
+        email: cleanEmail,
+        password: cleanPassword,
+      });
+
+      const user = authData?.user || {};
+      const result = onLoginSuccess?.({
+        ...user,
+        token: authData?.token,
+        name: user.name || name.trim(),
+        nim: user.nim || nim.trim(),
+        email: user.email || cleanEmail,
+      });
+
+      if (result && result.ok === false) {
+        setErrorMsg(result.message || 'Gagal memproses sesi login.');
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'Email atau password salah.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleSelectRegisteredAccount = (user) => {
+  const handleSelectAccount = (user) => {
     setName(user.name || '');
     setNim(user.nim || '');
     setEmail(user.email || '');
+    setPassword('password123');
     setErrorMsg('');
   };
 
@@ -101,19 +127,11 @@ export function LoginPage({
           </div>
         )}
 
-        <form onSubmit={handleSimulatedLogin} className="space-y-3.5 sm:space-y-4 sm:pt-1">
+        <form onSubmit={handleApiLogin} className="space-y-3.5 sm:space-y-4 sm:pt-1">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
             <button
               type="button"
-              onClick={() => {
-                if (registeredUsers[0]) {
-                  handleSelectRegisteredAccount(registeredUsers[0]);
-                } else {
-                  setErrorMsg(
-                    'Belum ada akun terdaftar di browser ini. Silakan daftar akun dulu.'
-                  );
-                }
-              }}
+              onClick={() => handleSelectAccount(accountChips[0])}
               className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-[#d3e5d9] bg-white px-4 text-xs font-semibold text-[#111827] shadow-2xs hover:bg-[#f7fcf9] sm:gap-2.5 sm:px-5 sm:text-sm"
             >
               <GoogleIcon />
@@ -122,15 +140,7 @@ export function LoginPage({
 
             <button
               type="button"
-              onClick={() => {
-                if (registeredUsers[0]) {
-                  handleSelectRegisteredAccount(registeredUsers[0]);
-                } else {
-                  setErrorMsg(
-                    'Belum ada akun terdaftar di browser ini. Silakan daftar akun dulu.'
-                  );
-                }
-              }}
+              onClick={() => handleSelectAccount(accountChips[0])}
               className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-[#d3e5d9] bg-white px-4 text-xs font-semibold text-[#111827] shadow-2xs hover:bg-[#f7fcf9] sm:gap-2.5 sm:px-5 sm:text-sm"
             >
               <span className="grid shrink-0 grid-cols-2 gap-0.5">
@@ -144,41 +154,8 @@ export function LoginPage({
           </div>
 
           <p className="text-xs text-[#4b5563]">
-            Login dan verifikasi hanya simulasi dan tidak terhubung ke sistem
-            eksternal.
+            Terhubung ke API Laravel lokal (<code>/api/login</code>). Klik akun demo di bawah untuk mengisi cepat.
           </p>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-[#111827]">
-              Nama lengkap
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (errorMsg) setErrorMsg('');
-              }}
-              placeholder="Masukkan nama lengkap"
-              className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-[#111827]">
-              NIM
-            </label>
-            <input
-              type="text"
-              value={nim}
-              onChange={(e) => {
-                setNim(e.target.value);
-                if (errorMsg) setErrorMsg('');
-              }}
-              placeholder="Masukkan NIM mahasiswa"
-              className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
-            />
-          </div>
 
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-[#111827]">
@@ -191,30 +168,74 @@ export function LoginPage({
                 setEmail(e.target.value);
                 if (errorMsg) setErrorMsg('');
               }}
-              placeholder="nama@student.unand.ac.id"
+              placeholder="pramudya@student.unand.ac.id"
               className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
             />
           </div>
 
-          {registeredUsers.length > 0 && (
-            <div className="rounded-2xl border border-[#d3e5d9] bg-white p-3.5 text-xs">
-              <p className="font-bold text-[#156b34]">
-                Akun terdaftar di browser ini ({registeredUsers.length}):
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {registeredUsers.map((u) => (
-                  <button
-                    key={u.email || u.nim}
-                    type="button"
-                    onClick={() => handleSelectRegisteredAccount(u)}
-                    className="max-w-full truncate rounded-full border border-[#c8dfd0] bg-[#f4fbf6] px-3 py-1 font-medium text-[#111827] hover:border-[#156b34] hover:text-[#156b34]"
-                  >
-                    {u.name} · {u.nim}
-                  </button>
-                ))}
-              </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-[#111827]">
+              Password
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
+              placeholder="Masukkan password (demo: password123)"
+              className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#111827]">
+                Nama lengkap (opsional)
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Terisi otomatis dari akun"
+                className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
+              />
             </div>
-          )}
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#111827]">
+                NIM (opsional)
+              </label>
+              <input
+                type="text"
+                value={nim}
+                onChange={(e) => setNim(e.target.value)}
+                placeholder="Terisi otomatis dari akun"
+                className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#d3e5d9] bg-white p-3.5 text-xs">
+            <p className="font-bold text-[#156b34]">
+              {registeredUsers.length > 0
+                ? `Akun terdaftar (${registeredUsers.length}):`
+                : 'Akun demo backend (password: password123):'}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {accountChips.map((u) => (
+                <button
+                  key={u.email || u.nim}
+                  type="button"
+                  onClick={() => handleSelectAccount(u)}
+                  className="max-w-full truncate rounded-full border border-[#c8dfd0] bg-[#f4fbf6] px-3 py-1 font-medium text-[#111827] hover:border-[#156b34] hover:text-[#156b34]"
+                >
+                  {u.name} · {u.nim}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {currentProfile?.email && registeredUsers.length === 0 && (
             <p className="text-[11px] text-[#6b7280]">
@@ -234,9 +255,10 @@ export function LoginPage({
 
             <button
               type="submit"
-              className="rounded-full bg-[#156b34] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#115529] sm:px-7 sm:text-sm"
+              disabled={isSubmitting}
+              className="rounded-full bg-[#156b34] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#115529] disabled:opacity-60 sm:px-7 sm:text-sm"
             >
-              Login
+              {isSubmitting ? 'Memproses...' : 'Login'}
             </button>
           </div>
         </form>

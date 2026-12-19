@@ -23,7 +23,7 @@ export function Navbar({
     .join('');
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-[#c8ddd0] bg-white font-sans">
+    <header className="sticky top-0 z-40 border-b-2 border-[#c8ddd0] bg-white/95 font-sans backdrop-blur-sm">
       <div className="mx-auto max-w-6xl px-2.5 sm:px-6">
         {/* Baris Utama */}
         <div className="flex h-14 min-w-0 items-stretch justify-between gap-1.5 sm:gap-4">
@@ -77,7 +77,6 @@ export function Navbar({
 
           {/* Aksi Kanan */}
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            {/* Tombol + hijau di HP (< 640px), teks penuh di layar >= 640px */}
             <button
               type="button"
               onClick={() => onNavigate?.('post-market')}
@@ -89,7 +88,6 @@ export function Navbar({
               <span className="hidden sm:inline">+ Pasang Iklan</span>
             </button>
 
-            {/* 1. Kalender COD */}
             <button
               type="button"
               onClick={() => onNavigate?.('calendar')}
@@ -104,7 +102,6 @@ export function Navbar({
               📅
             </button>
 
-            {/* 2. Notifikasi */}
             <button
               type="button"
               onClick={() => onNavigate?.('notifications')}
@@ -124,7 +121,6 @@ export function Navbar({
               )}
             </button>
 
-            {/* 3. Chat */}
             <button
               type="button"
               onClick={() => onNavigate?.('chat')}
@@ -139,7 +135,6 @@ export function Navbar({
               💬
             </button>
 
-            {/* 4. Profil */}
             <button
               type="button"
               onClick={() => onNavigate?.('profile')}
@@ -150,7 +145,6 @@ export function Navbar({
               {initials || 'AP'}
             </button>
 
-            {/* 5. Keluar */}
             {onLogout && (
               <button
                 type="button"
