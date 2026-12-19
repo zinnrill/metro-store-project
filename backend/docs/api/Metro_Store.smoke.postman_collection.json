@@ -487,7 +487,7 @@
             {
               "key": "condition",
               "type": "text",
-              "value": "Baik"
+              "value": "Baru"
             },
             {
               "key": "price",
@@ -517,7 +517,7 @@
               "const j = pm.response.json();",
               "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
               "if (pm.response.code < 300) pm.collectionVariables.set(\"listing_id\", String(j.data.id));",
-              "pm.test(\"Listing contract\", () => { pm.expect(j.data.price).to.eql(310000); pm.expect(j.data.status).to.eql(\"available\"); pm.expect(j.data.photo_url).to.be.a(\"string\").and.include(\"/storage/\"); });",
+              "pm.test(\"Listing contract\", () => { pm.expect(j.data.price).to.eql(310000); pm.expect(j.data.condition).to.eql(\"Baru\"); pm.expect(j.data.status).to.eql(\"available\"); pm.expect(j.data.photo_url).to.be.a(\"string\").and.include(\"/storage/\"); });",
               "if (pm.response.code < 300) pm.collectionVariables.set(\"listing_photo\", String(j.data.photo_url));"
             ]
           }
@@ -1844,6 +1844,117 @@
               "const j = pm.response.json();",
               "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
               "pm.test(\"Accepted and completed\", () => { pm.expect(j.data.proposal.status).to.eql(\"accepted\"); pm.expect(j.data.context_status).to.eql(\"completed\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "39a GET /listings hides sold by default",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Sold hidden by default\", () => { pm.expect(j.data.some(x=>String(x.id)===pm.collectionVariables.get(\"listing_id\"))).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "39b GET /listings includes sold",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings?status=all&per_page=100",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Sold visible with status\", () => { pm.expect(j.data.find(x=>String(x.id)===pm.collectionVariables.get(\"listing_id\")).status).to.eql(\"completed\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "39c GET sold listing detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/listings/{{listing_id}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyer_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"API envelope\", () => { pm.expect(j.success).to.eql(true); pm.expect(j.message).to.be.a(\"string\"); pm.expect(j).to.have.property(\"data\"); });",
+              "pm.test(\"Sold detail is readable\", () => { pm.expect(j.data.status).to.eql(\"completed\"); });"
             ]
           }
         }
