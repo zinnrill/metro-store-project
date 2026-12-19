@@ -55,24 +55,26 @@ export function ProductDetailPage({
   return (
     <div className="min-h-[calc(100vh-3.5rem)] bg-[#eef8f1] font-sans text-[#111827]">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#4b5563]"
-        >
-          <button
-            type="button"
-            onClick={() => onBack?.()}
-            className="text-[#15803d] hover:underline"
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#4b5563]"
           >
-            Marketplace
-          </button>
-          <span className="text-[#9ca3af]">&gt;</span>
-          <span>{categoryLabel}</span>
-          <span className="text-[#9ca3af]">&gt;</span>
-          <span className="font-semibold text-[#111827]">{item.title}</span>
-        </nav>
+            <button
+              type="button"
+              onClick={() => onBack?.()}
+              className="py-1 font-semibold text-[#15803d] hover:underline"
+            >
+              ← Marketplace
+            </button>
+            <span className="text-[#9ca3af]">&gt;</span>
+            <span>{categoryLabel}</span>
+            <span className="text-[#9ca3af]">&gt;</span>
+            <span className="font-semibold text-[#111827]">{item.title}</span>
+          </nav>
+        </div>
 
-        <div className="mt-4 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+        <div className="mt-2 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <div className="overflow-hidden rounded-2xl border border-[#d6e4da] bg-white shadow-2xs">
               {item.image ? (

@@ -69,6 +69,36 @@ function normalizeStatus(rawStatus) {
   return 'pending';
 }
 
+function normalizeBadgeText(rawValue, fallback = 'NEED') {
+  if (typeof rawValue === 'string' || typeof rawValue === 'number') {
+    const clean = String(rawValue).trim();
+    if (clean) return clean.toUpperCase();
+  }
+  if (rawValue && typeof rawValue === 'object') {
+    const nested = rawValue.code ?? rawValue.slug ?? rawValue.name ?? rawValue.label;
+    if (typeof nested === 'string' || typeof nested === 'number') {
+      const clean = String(nested).trim();
+      if (clean) return clean.toUpperCase();
+    }
+  }
+  return String(fallback).toUpperCase();
+}
+
+function normalizeLabelText(rawValue, fallback = 'Penjual') {
+  if (typeof rawValue === 'string' || typeof rawValue === 'number') {
+    const clean = String(rawValue).trim();
+    if (clean) return clean;
+  }
+  if (rawValue && typeof rawValue === 'object') {
+    const nested = rawValue.name ?? rawValue.label;
+    if (typeof nested === 'string' || typeof nested === 'number') {
+      const clean = String(nested).trim();
+      if (clean) return clean;
+    }
+  }
+  return fallback;
+}
+
 function computeAgreedPriceFromMessages(messages) {
   const offerMessages = (messages || []).filter((m) => m.type === 'offer');
   if (offerMessages.length === 0) return null;
@@ -83,67 +113,91 @@ function computeAgreedPriceFromMessages(messages) {
 }
 
 function normalizeThread(t, idx = 0) {
-  const partnerName =
-    t.partnerName || t.peerName || t.requester || t.name || 'Citra Lestari';
-  const roleBadge = t.roleBadge || t.roleLabel || 'Penjual';
-  const contextBadge = (t.contextBadge || t.context || 'NEED').toUpperCase();
-  const itemTitle = t.itemTitle || t.title || 'Permintaan';
-  const budget = Number(t.budget ?? t.basePrice ?? 0);
+  const safeThread = t && typeof t === 'object' ? t : {};
+  const partnerName = normalizeLabelText(
+    safeThread.partnerName ??
+      safeThread.peerName ??
+      safeThread.requester ??
+      safeThread.name,
+    'Citra Lestari'
+  );
+  const roleBadge = normalizeLabelText(
+    safeThread.roleBadge ?? safeThread.roleLabel,
+    'Penjual'
+  );
+  const contextBadge = normalizeBadgeText(
+    safeThread.contextBadge ?? safeThread.context,
+    'NEED'
+  );
+  const itemTitle = normalizeLabelText(
+    safeThread.itemTitle ?? safeThread.title,
+    'Permintaan'
+  );
+  const budget = Number(safeThread.budget ?? safeThread.basePrice ?? 0);
 
-  const rawMessages = Array.isArray(t.messages) ? t.messages : [];
+  const rawMessages = Array.isArray(safeThread.messages)
+    ? safeThread.messages
+    : [];
   const messages = rawMessages.map((m, mIdx) => {
-    const msgText = m.text ?? m.message ?? '';
-    if (m.type === 'offer') {
+    const safeMsg = m && typeof m === 'object' ? m : {};
+    const msgText = safeMsg.text ?? safeMsg.message ?? '';
+    if (safeMsg.type === 'offer') {
       return {
-        ...m,
-        id: m.id || `offer-${idx}-${mIdx}`,
-        sender: m.sender || 'me',
+        ...safeMsg,
+        id: safeMsg.id || `offer-${idx}-${mIdx}`,
+        sender: safeMsg.sender || 'me',
         type: 'offer',
-        amount: Number(m.amount || 0),
-        time: m.time || getNowTimeString(),
-        status: normalizeStatus(m.status),
+        amount: Number(safeMsg.amount || 0),
+        time: safeMsg.time || getNowTimeString(),
+        status: normalizeStatus(safeMsg.status),
       };
     }
-    if (m.type === 'system' || m.sender === 'system') {
+    if (safeMsg.type === 'system' || safeMsg.sender === 'system') {
       return {
-        ...m,
-        id: m.id || `sys-${idx}-${mIdx}`,
+        ...safeMsg,
+        id: safeMsg.id || `sys-${idx}-${mIdx}`,
         sender: 'system',
         type: 'system',
-        text: msgText,
+        text: String(msgText),
       };
     }
     return {
-      ...m,
-      id: m.id || `msg-${idx}-${mIdx}`,
-      sender: m.sender || 'me',
+      ...safeMsg,
+      id: safeMsg.id || `msg-${idx}-${mIdx}`,
+      sender: safeMsg.sender || 'me',
       type: 'text',
-      text: msgText,
-      time: m.time || getNowTimeString(),
+      text: String(msgText),
+      time: safeMsg.time || getNowTimeString(),
     };
   });
 
   const lastOffer = [...messages]
     .reverse()
     .find((m) => m.type === 'offer' && Number(m.amount) > 0);
-  const latestOffer = Number(t.latestOffer ?? lastOffer?.amount ?? budget ?? 0);
+  const latestOffer = Number(
+    safeThread.latestOffer ?? lastOffer?.amount ?? budget ?? 0
+  );
   const agreedPrice =
-    t.agreedPrice !== undefined && t.agreedPrice !== null
-      ? Number(t.agreedPrice)
+    safeThread.agreedPrice !== undefined && safeThread.agreedPrice !== null
+      ? Number(safeThread.agreedPrice)
       : computeAgreedPriceFromMessages(messages);
 
   return {
-    ...t,
-    id: t.id || `thread-${idx}`,
+    ...safeThread,
+    id: safeThread.id || `thread-${idx}`,
     partnerName,
-    partnerMajor: t.partnerMajor || 'Mahasiswa Unand',
+    partnerMajor: normalizeLabelText(
+      safeThread.partnerMajor,
+      'Mahasiswa Unand'
+    ),
     roleBadge,
-    userRoleLabel: t.userRoleLabel || roleBadge,
+    userRoleLabel: normalizeLabelText(safeThread.userRoleLabel, roleBadge),
     contextBadge,
     itemTitle,
-    budget,
-    latestOffer,
-    agreedPrice,
+    budget: Number.isFinite(budget) ? budget : 0,
+    latestOffer: Number.isFinite(latestOffer) ? latestOffer : 0,
+    agreedPrice:
+      agreedPrice !== null && Number.isFinite(agreedPrice) ? agreedPrice : null,
     messages,
   };
 }
