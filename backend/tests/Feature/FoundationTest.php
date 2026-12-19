@@ -53,10 +53,18 @@ class FoundationTest extends TestCase
             ->assertJsonCount(15, 'data')
             ->assertJsonStructure(['data' => [['id', 'name', 'programs' => [['id', 'name']]]]]);
 
-        $this->getJson('/api/organizations')
+        $organizations = $this->getJson('/api/organizations')
             ->assertOk()
             ->assertJsonCount(22, 'data')
             ->assertJsonStructure(['data' => [['id', 'name', 'description']]]);
+
+        $this->assertEqualsCanonicalizing([
+            'MPM KM UNAND', 'BEM KM UNAND', 'UKPM Genta Andalas', 'UKS',
+            'FKI Rabbani', 'AIESEC', 'UKO', 'Menwa', 'Pramuka', 'MAPALA',
+            'Pandekar', 'Neo Telemetri', 'PHP', 'KSR PMI', 'KOPMA',
+            'Andalas Sinematografi', 'Penalaran', 'PIKA', 'PIKMAG',
+            'HIPMI PT', 'KOSBEMA', 'ADS',
+        ], array_column($organizations->json('data'), 'name'));
 
         $this->getJson('/api/categories')->assertOk()->assertJsonCount(10, 'data');
         $this->getJson('/api/categories?type=goods')->assertOk()->assertJsonCount(5, 'data');
