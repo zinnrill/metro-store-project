@@ -18,3 +18,5 @@ require __DIR__.'/api/need_requests.php'; // Backend B
 require __DIR__.'/api/chat.php';        // Backend B
 require __DIR__.'/api/offers.php';      // Backend B
 require __DIR__.'/api/cod.php';         // Backend B
+require __DIR__.'/api/favorites.php';   // Fitur tambahan
+require __DIR__.'/api/notifications.php'; // Fitur tambahan

@@ -3,18 +3,22 @@
 namespace App\Services;
 
 /**
- * Kontrak API memakai Baik/Layak. Label lama masih diterima dari klien
- * dan data demo, tanpa memerlukan migration atau perubahan model fondasi.
+ * Tiga kondisi kanonik mengikuti model listing dan aplikasi mobile.
+ * Alias kontrak lama dan label web diterima tanpa kehilangan tier kondisi baru.
  */
 final class ListingCondition
 {
-    public const INPUTS = ['Baik', 'Layak', 'Baru', 'Bekas · Baik', 'Bekas · Layak'];
+    public const INPUTS = [
+        'Baru', 'Bekas · Baik', 'Bekas · Layak',
+        'Baik', 'Layak', 'Bekas - Sangat Baik', 'Bekas - Baik',
+    ];
 
     public static function normalize(?string $condition): ?string
     {
         return match ($condition) {
-            'Baik', 'Baru', 'Bekas · Baik' => 'Baik',
-            'Layak', 'Bekas · Layak' => 'Layak',
+            'Baru' => 'Baru',
+            'Baik', 'Bekas · Baik', 'Bekas - Sangat Baik' => 'Bekas · Baik',
+            'Layak', 'Bekas · Layak', 'Bekas - Baik' => 'Bekas · Layak',
             default => null,
         };
     }
@@ -22,8 +26,9 @@ final class ListingCondition
     public static function matchingStoredValues(string $condition): array
     {
         return match (self::normalize($condition)) {
-            'Baik' => ['Baik', 'Baru', 'Bekas · Baik'],
-            'Layak' => ['Layak', 'Bekas · Layak'],
+            'Baru' => ['Baru'],
+            'Bekas · Baik' => ['Baik', 'Bekas · Baik', 'Bekas - Sangat Baik'],
+            'Bekas · Layak' => ['Layak', 'Bekas · Layak', 'Bekas - Baik'],
             default => [],
         };
     }

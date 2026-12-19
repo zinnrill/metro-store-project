@@ -1,0 +1,62 @@
+name: Postman HTTP smoke tests
+on:
+  push:
+    branches: ['integration/demo']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postman:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ${{ github.workspace }}/backend/database/postman-ci.sqlite
+      BCRYPT_ROUNDS: 4
+      CACHE_STORE: database
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, sqlite3
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Laravel dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare isolated test database and image
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+          touch database/postman-ci.sqlite
+          php artisan migrate:fresh --seed --force
+          php artisan storage:link
+          php -r '$im=imagecreatetruecolor(32,32); imagepng($im,"storage/app/postman-fixture.png"); imagedestroy($im);'
+      - name: Run HTTP tests with Newman
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 --no-reload > /tmp/metro-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/health
+          npx --yes --package=newman@6.2.1 newman run docs/api/Metro_Store.smoke.postman_collection.json --working-dir "$PWD" --no-insecure-file-read --bail --reporters cli,json --reporter-json-export /tmp/metro-postman-result.json
+      - name: Show application log on failure
+        if: failure()
+        run: |
+          tail -100 /tmp/metro-http.log || true
+          tail -60 storage/logs/laravel.log || true

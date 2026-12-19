@@ -22,12 +22,16 @@ class ListingService
         $query = Listing::query()->with($this->relations());
         if ($mine) {
             $query->where('user_id', $user->id);
-            if (isset($filters['status'])) {
-                $query->where('status', $filters['status']);
-            }
         } else {
-            $query->available()->whereHas('user', fn ($q) => $q
+            $query->whereHas('user', fn ($q) => $q
                 ->where('status', User::STATUS_ACTIVE)->whereNull('deactivated_at'));
+        }
+
+        $status = $filters['status'] ?? ($mine ? 'all' : Listing::STATUS_AVAILABLE);
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        } else {
+            $query->whereIn('status', [Listing::STATUS_AVAILABLE, Listing::STATUS_COMPLETED]);
         }
 
         if (isset($filters['search']) && $filters['search'] !== '') {
@@ -65,7 +69,7 @@ class ListingService
 
     public function show(User $user, int $id): Listing
     {
-        return $this->visible($user)->with($this->relations())->findOrFail($id);
+        return $this->visible($user, includeCompleted: true)->with($this->relations())->findOrFail($id);
     }
 
     public function store(User $user, array $data): Listing
@@ -198,11 +202,14 @@ class ListingService
         return $category;
     }
 
-    private function visible(User $user): Builder
+    private function visible(User $user, bool $includeCompleted = false): Builder
     {
-        return Listing::query()->where(function ($query) use ($user) {
+        return Listing::query()->where(function ($query) use ($user, $includeCompleted) {
             $query->where('user_id', $user->id)->orWhere(fn ($q) => $q
-                ->available()->whereHas('user', fn ($owner) => $owner
+                ->whereIn('status', $includeCompleted
+                    ? [Listing::STATUS_AVAILABLE, Listing::STATUS_COMPLETED]
+                    : [Listing::STATUS_AVAILABLE])
+                ->whereHas('user', fn ($owner) => $owner
                     ->where('status', User::STATUS_ACTIVE)->whereNull('deactivated_at')));
         });
     }

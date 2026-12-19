@@ -19,7 +19,7 @@ class IndexListingRequest extends ApiFormRequest
             'min_price' => ['nullable', 'integer', 'min:0', 'max:9999999999999'],
             'max_price' => ['nullable', 'integer', 'min:0', 'max:9999999999999'],
             'sort' => ['nullable', Rule::in(['newest', 'cheapest', 'priciest'])],
-            'status' => ['nullable', Rule::in([Listing::STATUS_AVAILABLE, Listing::STATUS_COMPLETED])],
+            'status' => ['nullable', Rule::in([Listing::STATUS_AVAILABLE, Listing::STATUS_COMPLETED, 'all'])],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ];
