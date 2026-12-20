@@ -1,117 +1,52 @@
-import { apiRequest } from './client';
+import { apiData, apiList, apiRequest } from './client';
+import { needFromApi } from './mappers';
 
-const NEEDS_ENDPOINT = '/need-requests';
+// Kebutuhan NEED (pasar terbalik: pemohon mencari barang atau jasa).
 
-function getNeedFallbackImage(title = '', category = '') {
-  const hay = `${title} ${category}`.toLowerCase();
-  if (hay.includes('laptop')) return '/images/laptop asus.jpeg';
-  if (hay.includes('editor') || hay.includes('video') || hay.includes('editing')) {
-    return '/images/editor.jpeg';
+/**
+ * Kebutuhan yang masih terbuka dari semua pengguna, ditambah daftar milik sendiri
+ * (/me/need-requests) agar kebutuhan yang sudah Terpenuhi tetap terlihat oleh pemiliknya,
+ * seperti aplikasi mobile. Kebutuhan yang ditutup pemiliknya tidak ditampilkan.
+ */
+export async function fetchNeeds(myId) {
+  const [mine, all] = await Promise.all([
+    apiList('/me/need-requests', { sort: 'newest' }),
+    apiList('/need-requests', { sort: 'newest' }),
+  ]);
+  const byId = new Map();
+  [...all, ...mine]
+    .filter((row) => row.status !== 'closed')
+    .forEach((row) => {
+      const need = needFromApi(row, myId);
+      byId.set(need.id, need);
+    });
+  return [...byId.values()].sort((a, b) => b.id - a.id);
+}
+
+/**
+ * Buat kebutuhan. `values`: title, type ('Barang'|'Jasa'), category, budget, deadline (ISO UTC),
+ * description, serviceType, duration, neededAt (ISO UTC) dan photo (File, opsional).
+ */
+export async function createNeed(values, myId) {
+  const isService = values.type === 'Jasa';
+  const form = new FormData();
+  form.append('title', values.title);
+  form.append('type', isService ? 'service' : 'goods');
+  form.append('category', values.category);
+  form.append('budget', String(values.budget));
+  form.append('deadline', values.deadline);
+  form.append('description', values.description);
+  if (isService) {
+    form.append('service_type', values.serviceType);
+    if (values.duration) form.append('duration', values.duration);
+    if (values.neededAt) form.append('needed_at', values.neededAt);
   }
-  if (hay.includes('printer')) return '/images/printer canon.jpeg';
-  return '/images/printer canon.jpeg';
-}
+  if (values.photo) form.append('photo', values.photo);
 
-export function normalizeNeed(raw = {}) {
-  const images = Array.isArray(raw.images) ? raw.images : [];
-  const apiImage =
-    raw.image ||
-    raw.thumbnail_url ||
-    raw.image_url ||
-    images[0]?.url ||
-    images[0]?.path ||
-    '';
-
-  const title = raw.title || raw.name || 'Permintaan Tanpa Judul';
-  const category =
-    typeof raw.category === 'string'
-      ? raw.category
-      : raw.category?.name || raw.category_name || 'Umum';
-
-  const rawType = String(raw.type || raw.request_type || 'Barang').toLowerCase();
-  const normalizedType =
-    rawType.includes('jasa') || rawType.includes('service') ? 'Jasa' : 'Barang';
-
-  return {
-    ...raw,
-    id: raw.id,
-    type: normalizedType,
-    title,
-    category,
-    requester:
-      raw.requester?.name ||
-      raw.requester_name ||
-      raw.user?.name ||
-      'Mahasiswa Unand',
-    major:
-      raw.requester?.program ||
-      raw.requester?.major ||
-      raw.program ||
-      raw.major ||
-      'UNAND',
-    budget: Number(raw.budget ?? raw.price ?? 0),
-    deadline: raw.deadline || raw.due_date || '-',
-    offersCount: Number(raw.offers_count ?? raw.offersCount ?? 0),
-    urgent: Boolean(raw.urgent ?? raw.is_urgent ?? false),
-    description: raw.description || '',
-    image: apiImage || getNeedFallbackImage(title, category),
-  };
-}
-
-export async function fetchNeeds(params = {}) {
-  const entries = Object.entries(params).filter(
-    ([, val]) =>
-      val !== undefined && val !== null && String(val).trim() !== ''
-  );
-  const qs = new URLSearchParams(entries).toString();
-  const data = await apiRequest(qs ? `${NEEDS_ENDPOINT}?${qs}` : NEEDS_ENDPOINT);
-
-  const list = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.items)
-      ? data.items
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
-
-  return list.map(normalizeNeed);
-}
-
-export async function fetchMyNeeds() {
-  const data = await apiRequest('/me/need-requests');
-  const list = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.items)
-      ? data.items
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
-  return list.map(normalizeNeed);
-}
-
-export async function fetchNeedDetail(id) {
-  const data = await apiRequest(`${NEEDS_ENDPOINT}/${id}`);
-  return normalizeNeed(data?.need || data?.data || data || {});
-}
-
-export async function createNeed(payload) {
-  const data = await apiRequest(NEEDS_ENDPOINT, {
-    method: 'POST',
-    body: payload,
-  });
-  return normalizeNeed(data?.need || data?.data || data || {});
-}
-
-export async function updateNeed(id, payload) {
-  const data = await apiRequest(`${NEEDS_ENDPOINT}/${id}`, {
-    method: 'PUT',
-    body: payload,
-  });
-  return normalizeNeed(data?.need || data?.data || data || {});
+  const data = await apiData('/need-requests', { method: 'POST', form });
+  return needFromApi(data, myId);
 }
 
 export async function deleteNeed(id) {
-  return apiRequest(`${NEEDS_ENDPOINT}/${id}`, {
-    method: 'DELETE',
-  });
+  await apiRequest(`/need-requests/${id}`, { method: 'DELETE' });
 }

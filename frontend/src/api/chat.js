@@ -1,125 +1,72 @@
-import { apiRequest } from './client';
+import { apiData, apiList, apiRequest } from './client';
+import { codScheduleFromApi, conversationFromApi, messageFromApi } from './mappers';
 
-export function normalizeChatMessage(raw = {}) {
-  const type = raw.type || (raw.amount !== undefined ? 'offer' : 'text');
-  const sender =
-    raw.sender ||
-    (type === 'system'
-      ? 'system'
-      : raw.is_mine || raw.mine
-        ? 'me'
-        : 'peer');
-  const text = raw.text ?? raw.message ?? raw.body ?? '';
-
-  return {
-    ...raw,
-    id: raw.id ?? `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    sender,
-    type,
-    text,
-    message: text,
-    amount: raw.amount !== undefined ? Number(raw.amount) : undefined,
-    status: raw.status ?? null,
-    note: raw.note ?? '',
-    time: raw.time ?? raw.created_at_time ?? '',
-  };
-}
-
-export function normalizeConversation(raw = {}) {
-  const peerName =
-    raw.peerName ||
-    raw.partnerName ||
-    raw.peer?.name ||
-    raw.other_user?.name ||
-    raw.name ||
-    'Pengguna Unand';
-  const context = raw.context || raw.context_type || raw.contextBadge || 'MARKET';
-  const roleLabel =
-    raw.roleLabel ||
-    raw.role_label ||
-    (context === 'NEED' ? 'Penjual' : 'Pembeli');
-  const itemTitle =
-    raw.itemTitle ||
-    raw.item_title ||
-    raw.listing?.title ||
-    raw.need_request?.title ||
-    raw.title ||
-    'Percakapan';
-  const basePrice = Number(
-    raw.basePrice ?? raw.base_price ?? raw.budget ?? raw.price ?? 0
-  );
-  const agreedPrice =
-    raw.agreedPrice === null || raw.agreedPrice === undefined
-      ? raw.agreed_price === null || raw.agreed_price === undefined
-        ? null
-        : Number(raw.agreed_price)
-      : Number(raw.agreedPrice);
-
-  const rawMessages = Array.isArray(raw.messages) ? raw.messages : [];
-
-  return {
-    ...raw,
-    id: raw.id,
-    peerName,
-    partnerName: peerName,
-    name: peerName,
-    roleLabel,
-    roleBadge: roleLabel,
-    context,
-    contextBadge: context,
-    itemTitle,
-    title: itemTitle,
-    basePrice,
-    budget: basePrice,
-    agreedPrice,
-    unreadCount: Number(raw.unread_count ?? raw.unreadCount ?? 0),
-    messages: rawMessages.map(normalizeChatMessage),
-  };
-}
+// Percakapan, pesan, tawaran harga dan usulan COD.
 
 export async function fetchConversations() {
-  const data = await apiRequest('/conversations');
-  const list = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.items)
-      ? data.items
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
-  return list.map(normalizeConversation);
+  const rows = await apiList('/conversations');
+  return rows.map(conversationFromApi);
 }
 
-export async function createConversation(payload) {
-  const data = await apiRequest('/conversations', {
+/** Buka (atau lanjutkan) percakapan dari satu iklan atau satu kebutuhan. */
+export async function openConversation({ listingId, needId }) {
+  const body = listingId ? { listing_id: listingId } : { need_request_id: needId };
+  const data = await apiData('/conversations', { method: 'POST', body });
+  return conversationFromApi(data);
+}
+
+/** Pesan satu percakapan, dari yang terlama. `myId` menentukan mana pesan milik sendiri. */
+export async function fetchMessages(conversationId, myId) {
+  const rows = await apiList(`/conversations/${conversationId}/messages`);
+  return rows.map((row) => messageFromApi(row, myId));
+}
+
+export async function markRead(conversationId) {
+  await apiRequest(`/conversations/${conversationId}/read`, { method: 'POST' });
+}
+
+export async function sendText(conversationId, body) {
+  await apiRequest(`/conversations/${conversationId}/messages`, {
     method: 'POST',
-    body: payload,
+    body: { body },
   });
-  return normalizeConversation(data?.conversation || data?.data || data || {});
 }
 
-export async function fetchConversationMessages(conversationId) {
-  const data = await apiRequest(`/conversations/${conversationId}/messages`);
-  const list = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.items)
-      ? data.items
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
-  return list.map(normalizeChatMessage);
-}
-
-export async function sendConversationMessage(conversationId, payload) {
-  const body = typeof payload === 'string' ? { message: payload } : payload;
-  const data = await apiRequest(`/conversations/${conversationId}/messages`, {
+/** Tawaran harga (rupiah, bilangan bulat) dengan catatan opsional. */
+export async function sendOffer(conversationId, price, message) {
+  await apiRequest(`/conversations/${conversationId}/offers`, {
     method: 'POST',
-    body,
+    body: message ? { price, message } : { price },
   });
-  return normalizeChatMessage(data?.message || data?.data || data || {});
 }
 
-export async function markConversationRead(conversationId) {
-  return apiRequest(`/conversations/${conversationId}/read`, {
+// Terima atau tolak memakai nomor tawaran (offer.id), bukan nomor pesan.
+export async function acceptOffer(offerId) {
+  await apiRequest(`/offers/${offerId}/accept`, { method: 'POST' });
+}
+
+export async function rejectOffer(offerId) {
+  await apiRequest(`/offers/${offerId}/reject`, { method: 'POST' });
+}
+
+/** Usulan tempat dan waktu COD. `scheduledAt` berupa waktu ISO UTC di masa depan. */
+export async function proposeCod(conversationId, { place, scheduledAt, note }) {
+  await apiRequest(`/conversations/${conversationId}/cod-proposals`, {
     method: 'POST',
+    body: note ? { place, scheduled_at: scheduledAt, note } : { place, scheduled_at: scheduledAt },
   });
+}
+
+export async function approveCod(proposalId) {
+  await apiRequest(`/cod-proposals/${proposalId}/approve`, { method: 'POST' });
+}
+
+export async function rejectCod(proposalId) {
+  await apiRequest(`/cod-proposals/${proposalId}/reject`, { method: 'POST' });
+}
+
+/** Jadwal COD yang sudah disetujui untuk satu bulan ("2026-12"). */
+export async function fetchCodSchedules(month) {
+  const rows = await apiData('/me/cod-schedules', { query: { month } });
+  return (Array.isArray(rows) ? rows : []).map(codScheduleFromApi);
 }

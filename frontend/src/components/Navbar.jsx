@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { asset } from '../lib/assets';
+import { computeInitials } from '../lib/format';
 
 export function Navbar({
   activePage,
   onNavigate,
-  unreadCount = 6,
+  unreadCount = 0,
+  chatUnread = 0,
   currentProfile,
-  onLogout,
 }) {
   const [logoError, setLogoError] = useState(false);
 
@@ -15,12 +17,7 @@ export function Navbar({
     { id: 'need-it', label: 'Need It' },
   ];
 
-  const initials = (currentProfile?.name || 'AP')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
+  const initials = currentProfile?.initials || computeInitials(currentProfile?.name);
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-[#c8ddd0] bg-white/95 font-sans backdrop-blur-sm">
@@ -35,7 +32,7 @@ export function Navbar({
             >
               {!logoError ? (
                 <img
-                  src="/images/metro-logo.png"
+                  src={asset('images/metro-logo.png')}
                   alt="Logo Metro Store"
                   onError={() => setLogoError(true)}
                   className="h-7 w-7 shrink-0 object-contain sm:h-9 sm:w-10"
@@ -79,7 +76,7 @@ export function Navbar({
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
-              onClick={() => onNavigate?.('post-market')}
+              onClick={() => onNavigate?.('post')}
               title="Pasang Iklan"
               aria-label="Pasang Iklan"
               className="flex h-7 w-7 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[#156b34] text-sm font-bold text-white transition hover:bg-[#115529] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5 sm:text-xs lg:text-sm"
@@ -126,13 +123,18 @@ export function Navbar({
               onClick={() => onNavigate?.('chat')}
               title="Chat"
               aria-label="Chat"
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 text-[11px] transition sm:h-8 sm:w-8 sm:text-xs ${
+              className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 text-[11px] transition sm:h-8 sm:w-8 sm:text-xs ${
                 activePage === 'chat'
                   ? 'border-[#156b34] bg-[#156b34] text-white'
                   : 'border-[#c2d6c8] bg-white text-[#111827] hover:bg-[#f4fbf6]'
               }`}
             >
               💬
+              {chatUnread > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#dc2626] px-1 text-[9px] font-bold text-white sm:h-4 sm:min-w-4 sm:text-[10px]">
+                  {chatUnread}
+                </span>
+              )}
             </button>
 
             <button
@@ -142,19 +144,8 @@ export function Navbar({
               aria-label="Profil"
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#c2d6c8] bg-[#c2410c] text-[10px] font-semibold text-white transition hover:opacity-95 sm:h-8 sm:w-8 sm:text-xs"
             >
-              {initials || 'AP'}
+              {initials}
             </button>
-
-            {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                title="Keluar ke Landing"
-                className="whitespace-nowrap rounded-xl border-2 border-[#c2d6c8] bg-white px-2 py-1 text-[11px] font-medium text-[#374151] transition hover:bg-[#f4fbf6] sm:px-2.5 sm:text-xs"
-              >
-                Keluar
-              </button>
-            )}
           </div>
         </div>
 
