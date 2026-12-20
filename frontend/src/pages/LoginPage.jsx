@@ -1,11 +1,6 @@
 import { useState } from 'react';
-import { loginWithEmail } from '../api/auth';
 
-const DEMO_ACCOUNTS = [
-  { name: 'Pramudya', nim: '2310952047', email: 'pramudya@student.unand.ac.id' },
-  { name: 'Dimas A.', nim: '2110952004', email: 'dimas@student.unand.ac.id' },
-  { name: 'Bima P.', nim: '2110952006', email: 'bima@student.unand.ac.id' },
-];
+const MIN_PASSWORD = 8;
 
 function GoogleIcon() {
   return (
@@ -30,66 +25,41 @@ function GoogleIcon() {
   );
 }
 
-export function LoginPage({
-  registeredUsers = [],
-  currentProfile,
-  onBackToLanding,
-  onGoRegister,
-  onLoginSuccess,
-}) {
-  const [name, setName] = useState('');
-  const [nim, setNim] = useState('');
+export function LoginPage({ notice, onBackToLanding, onGoRegister, onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState(notice || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const accountChips = registeredUsers.length > 0 ? registeredUsers : DEMO_ACCOUNTS;
-
-  const handleApiLogin = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     const cleanEmail = email.trim();
-    const cleanPassword = password;
 
-    if (!cleanEmail || !cleanPassword) {
+    if (!cleanEmail || !password) {
       setErrorMsg('Masukkan email mahasiswa dan password.');
+      return;
+    }
+    if (password.length < MIN_PASSWORD) {
+      setErrorMsg(`Password minimal ${MIN_PASSWORD} karakter.`);
       return;
     }
 
     setIsSubmitting(true);
     setErrorMsg('');
+    setInfoMsg('');
 
-    try {
-      const authData = await loginWithEmail({
-        email: cleanEmail,
-        password: cleanPassword,
-      });
-
-      const user = authData?.user || {};
-      const result = onLoginSuccess?.({
-        ...user,
-        token: authData?.token,
-        name: user.name || name.trim(),
-        nim: user.nim || nim.trim(),
-        email: user.email || cleanEmail,
-      });
-
-      if (result && result.ok === false) {
-        setErrorMsg(result.message || 'Gagal memproses sesi login.');
-      }
-    } catch (err) {
-      setErrorMsg(err?.message || 'Email atau password salah.');
-    } finally {
-      setIsSubmitting(false);
+    const result = await onLogin?.(cleanEmail, password);
+    setIsSubmitting(false);
+    if (result && result.ok === false) {
+      setErrorMsg(result.message || 'Email atau password salah.');
     }
   };
 
-  const handleSelectAccount = (user) => {
-    setName(user.name || '');
-    setNim(user.nim || '');
-    setEmail(user.email || '');
-    setPassword('password123');
+  // Login Google/Microsoft hanya simulasi (tidak terhubung ke sistem luar), sama seperti di mobile.
+  const handleSimulatedProvider = (provider) => {
     setErrorMsg('');
+    setInfoMsg(`Akun ${provider} terhubung (simulasi). Masuk dengan email dan password di bawah.`);
   };
 
   return (
@@ -114,8 +84,14 @@ export function LoginPage({
           </button>
         </div>
 
+        {infoMsg && (
+          <div className="rounded-2xl border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-xs font-medium text-[#14532d]">
+            {infoMsg}
+          </div>
+        )}
+
         {errorMsg && (
-          <div className="rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-xs font-medium text-[#b91c1c]">
+          <div role="alert" className="rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-xs font-medium text-[#b91c1c]">
             <p className="break-words">{errorMsg}</p>
             <button
               type="button"
@@ -127,11 +103,11 @@ export function LoginPage({
           </div>
         )}
 
-        <form onSubmit={handleApiLogin} className="space-y-3.5 sm:space-y-4 sm:pt-1">
+        <form onSubmit={handleLogin} className="space-y-3.5 sm:space-y-4 sm:pt-1">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
             <button
               type="button"
-              onClick={() => handleSelectAccount(accountChips[0])}
+              onClick={() => handleSimulatedProvider('Google')}
               className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-[#d3e5d9] bg-white px-4 text-xs font-semibold text-[#111827] shadow-2xs hover:bg-[#f7fcf9] sm:gap-2.5 sm:px-5 sm:text-sm"
             >
               <GoogleIcon />
@@ -140,7 +116,7 @@ export function LoginPage({
 
             <button
               type="button"
-              onClick={() => handleSelectAccount(accountChips[0])}
+              onClick={() => handleSimulatedProvider('Microsoft')}
               className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-[#d3e5d9] bg-white px-4 text-xs font-semibold text-[#111827] shadow-2xs hover:bg-[#f7fcf9] sm:gap-2.5 sm:px-5 sm:text-sm"
             >
               <span className="grid shrink-0 grid-cols-2 gap-0.5">
@@ -154,7 +130,7 @@ export function LoginPage({
           </div>
 
           <p className="text-xs text-[#4b5563]">
-            Terhubung ke API Laravel lokal (<code>/api/login</code>). Klik akun demo di bawah untuk mengisi cepat.
+            Login dan verifikasi hanya simulasi dan tidak terhubung ke sistem eksternal.
           </p>
 
           <div className="space-y-1.5">
@@ -163,12 +139,13 @@ export function LoginPage({
             </label>
             <input
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (errorMsg) setErrorMsg('');
               }}
-              placeholder="pramudya@student.unand.ac.id"
+              placeholder="nama@student.unand.ac.id"
               className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
             />
           </div>
@@ -179,70 +156,16 @@ export function LoginPage({
             </label>
             <input
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (errorMsg) setErrorMsg('');
               }}
-              placeholder="Masukkan password (demo: password123)"
+              placeholder="Masukkan password"
               className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
             />
           </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#111827]">
-                Nama lengkap (opsional)
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Terisi otomatis dari akun"
-                className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#111827]">
-                NIM (opsional)
-              </label>
-              <input
-                type="text"
-                value={nim}
-                onChange={(e) => setNim(e.target.value)}
-                placeholder="Terisi otomatis dari akun"
-                className="h-11 w-full rounded-full border border-[#d3e5d9] bg-white px-4 text-xs text-[#111827] placeholder-[#9ca3af] focus:border-[#166b34] focus:outline-none sm:text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[#d3e5d9] bg-white p-3.5 text-xs">
-            <p className="font-bold text-[#156b34]">
-              {registeredUsers.length > 0
-                ? `Akun terdaftar (${registeredUsers.length}):`
-                : 'Akun demo backend (password: password123):'}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {accountChips.map((u) => (
-                <button
-                  key={u.email || u.nim}
-                  type="button"
-                  onClick={() => handleSelectAccount(u)}
-                  className="max-w-full truncate rounded-full border border-[#c8dfd0] bg-[#f4fbf6] px-3 py-1 font-medium text-[#111827] hover:border-[#156b34] hover:text-[#156b34]"
-                >
-                  {u.name} · {u.nim}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {currentProfile?.email && registeredUsers.length === 0 && (
-            <p className="text-[11px] text-[#6b7280]">
-              Belum ada akun yang didaftarkan di browser ini. Klik &ldquo;Belum
-              punya akun? Daftar&rdquo; untuk membuat akun baru.
-            </p>
-          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 sm:pt-4">
             <button

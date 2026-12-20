@@ -1,3 +1,4 @@
+import { asset } from '../lib/assets';
 import { useState } from 'react';
 
 export function LandingPage({ onGoRegister, onGoLogin }) {
@@ -9,7 +10,7 @@ export function LandingPage({ onGoRegister, onGoLogin }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-2">
             <img
-              src="/images/metro-logo.png"
+              src={asset('images/metro-logo.png')}
               alt="Logo Metro Store"
               className="h-7 w-7 shrink-0 object-contain sm:h-8 sm:w-8"
             />
@@ -90,7 +91,7 @@ export function LandingPage({ onGoRegister, onGoLogin }) {
               <div className="overflow-hidden rounded-2xl border border-[#c7e3d0] bg-white shadow-sm">
                 {!imgError ? (
                   <img
-                    src="/images/hero-cod.png"
+                    src={asset('images/hero-cod.png')}
                     alt="Mahasiswa melakukan transaksi COD dan menyerahkan barang"
                     onError={() => setImgError(true)}
                     className="h-48 w-full object-cover object-top sm:h-60 lg:h-64"

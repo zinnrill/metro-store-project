@@ -1,59 +1,48 @@
-import { useEffect, useState } from 'react';
-import { formatRupiah } from '../data/mockData';
+import { useState } from 'react';
+import { formatRupiah, parsePrice } from '../lib/format';
 
-export function OfferModal({
-  need,
-  onClose,
-  onSubmitOffer,
-  onSubmit,
-  onConfirm,
-}) {
-  const [rawAmount, setRawAmount] = useState('');
+/**
+ * Penawaran harga langsung dari halaman iklan (Tawar) atau kebutuhan (Beri Penawaran).
+ * `target`: { kind: 'listing' | 'need', item }. Penawaran dikirim lewat chat; yang dikirim hanya uang.
+ */
+export function OfferModal({ target, onClose, onSubmitOffer }) {
+  const item = target?.item;
+  const isListing = target?.kind === 'listing';
+  const reference = Number(isListing ? item?.price : item?.budget) || 0;
+
+  // Isian dimulai ulang setiap target berganti (App memberi key per iklan atau kebutuhan).
+  const [rawAmount, setRawAmount] = useState(reference > 0 ? String(reference) : '');
   const [errorMsg, setErrorMsg] = useState('');
+  const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    if (need) {
-      const initialVal = Number(need.budget || 0);
-      setRawAmount(initialVal > 0 ? String(initialVal) : '');
-      setErrorMsg('');
-    }
-  }, [need]);
+  if (!target || !item) return null;
 
-  if (!need) return null;
+  const amount = parsePrice(rawAmount);
 
-  const numericAmount = Number(String(rawAmount || '').replace(/\D/g, ''));
-
-  const handleSubmit = (e) => {
-    e?.preventDefault();
-    if (!numericAmount || numericAmount <= 0) {
+  const handleSubmit = async (event) => {
+    event?.preventDefault();
+    if (amount <= 0) {
       setErrorMsg('Masukkan nominal penawaran yang valid.');
       return;
     }
-
-    const submitHandler = onSubmitOffer || onSubmit || onConfirm;
-    if (typeof submitHandler === 'function') {
-      // Mendukung signature (need, offerPrice) maupun ({ need, amount: offerPrice })
-      if (submitHandler.length >= 2 || onSubmitOffer) {
-        submitHandler(need, numericAmount);
-      } else {
-        submitHandler({ need, amount: numericAmount });
-      }
-    }
-
-    onClose?.();
+    setSending(true);
+    await onSubmitOffer?.(target, amount);
+    setSending(false);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 font-sans">
       <div className="w-full max-w-md rounded-2xl border border-[#d6e4da] bg-white p-6 shadow-2xl">
         <h2 className="text-base font-extrabold text-[#111827]">
-          Beri Penawaran
+          {isListing ? 'Ajukan Penawaran' : 'Beri Penawaran'}
         </h2>
 
         <p className="mt-1.5 text-xs leading-relaxed text-[#4b5563]">
-          <span className="font-semibold text-[#111827]">{need.title}</span>
-          {need.budget > 0 ? ` · Anggaran acuan ${formatRupiah(need.budget)}` : ''}.
-          Kamu boleh menawar di atas anggaran.
+          <span className="font-semibold text-[#111827]">{item.title}</span>
+          {reference > 0
+            ? ` · ${isListing ? 'Harga iklan' : 'Anggaran acuan'} ${formatRupiah(reference)}`
+            : ''}
+          . {isListing ? 'Penjual bisa menyetujui atau menolak.' : 'Kamu boleh menawar di atas anggaran.'}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -70,17 +59,16 @@ export function OfferModal({
               inputMode="numeric"
               value={rawAmount}
               onChange={(e) => {
-                const digitsOnly = e.target.value.replace(/\D/g, '');
-                setRawAmount(digitsOnly);
+                setRawAmount(e.target.value.replace(/\D/g, ''));
                 if (errorMsg) setErrorMsg('');
               }}
               placeholder="Contoh: 350000"
               autoFocus
               className="mt-1.5 w-full rounded-xl border-2 border-[#15803d] bg-white px-3.5 py-2 text-sm font-semibold text-[#111827] outline-none focus:ring-2 focus:ring-[#15803d]/25"
             />
-            {numericAmount > 0 && (
+            {amount > 0 && (
               <p className="mt-1 text-[11px] font-semibold text-[#15803d]">
-                {formatRupiah(numericAmount)}
+                {formatRupiah(amount)}
               </p>
             )}
             {errorMsg && (
@@ -100,9 +88,10 @@ export function OfferModal({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#15803d] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#116330]"
+              disabled={sending}
+              className="rounded-xl bg-[#15803d] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#116330] disabled:opacity-60"
             >
-              Kirim Penawaran
+              {sending ? 'Mengirim…' : 'Kirim Penawaran'}
             </button>
           </div>
         </form>

@@ -1,220 +1,219 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { dateToApiDeadline, dateToApiNoon, formatRupiah, parsePrice, todayKey } from '../lib/format';
+import { FALLBACK_CATEGORIES } from '../api/reference';
 
-const BARANG_CATEGORIES = [
-  'Elektronik',
-  'Laptop',
-  'Buku & Modul',
-  'Perlengkapan Kost',
-  'Kendaraan',
-  'Lainnya',
-];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PRICE = 9999999999999;
 
-const JASA_CATEGORIES = [
-  'Desain',
-  'Editing Video',
-  'Fotografi',
-  'Les & Bimbingan',
-  'Pemrograman & Tugas',
-  'Lainnya',
-];
+const inputClass =
+  'mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] placeholder-[#6b7280] focus:border-[#15803d] focus:outline-none focus:ring-2 focus:ring-[#15803d]/20';
 
-function formatDateDisplay(rawDate) {
-  if (!rawDate) return '31 Desember 2026';
-  const parts = String(rawDate).split('-');
-  if (parts.length !== 3) return rawDate;
-  const [year, month, day] = parts;
-  const months = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  const monthName = months[Number(month) - 1] || month;
-  return `${Number(day)} ${monthName} ${year}`;
-}
-
-export function PostNeedPage({ onCancel, onPublish }) {
-  const [needKind, setNeedKind] = useState('barang'); // 'barang' | 'jasa'
+export function PostNeedPage({ categories = FALLBACK_CATEGORIES, onCancel, onPublish }) {
+  const [needKind, setNeedKind] = useState('Barang'); // 'Barang' | 'Jasa'
   const [serviceType, setServiceType] = useState('');
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Elektronik');
+  const [category, setCategory] = useState('');
   const [budget, setBudget] = useState('');
   const [deadline, setDeadline] = useState('');
-  const [jobDuration, setJobDuration] = useState('');
+  const [duration, setDuration] = useState('');
   const [neededAt, setNeededAt] = useState('');
   const [description, setDescription] = useState('');
-  const [imagePreview, setImagePreview] = useState('');
-  const [fileName, setFileName] = useState('');
+  const [photo, setPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const isService = needKind === 'Jasa';
+  const categoryOptions = (isService ? categories.service : categories.goods) || [];
+  const numericBudget = parsePrice(budget);
+  const today = todayKey();
+
+  // Pratinjau foto memakai URL sementara; dilepas saat foto diganti atau halaman ditutup.
+  const previewUrlRef = useRef('');
+  useEffect(
+    () => () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    },
+    []
+  );
+
+  const clearError = () => {
+    if (errorMsg) setErrorMsg('');
+  };
 
   const handleSwitchKind = (nextKind) => {
     setNeedKind(nextKind);
-    if (nextKind === 'barang') {
-      setCategory('Elektronik');
-    } else {
-      setCategory('Desain');
-    }
+    setCategory('');
+    clearError();
   };
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
-    if (!file) {
-      setFileName('');
-      setImagePreview('');
+    e.target.value = '';
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) {
+      setErrorMsg('Foto harus berformat JPG, PNG, atau WEBP.');
       return;
     }
-    setFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImagePreview(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    if (file.size > MAX_PHOTO_BYTES) {
+      setErrorMsg('Ukuran foto maksimal 5 MB.');
+      return;
+    }
+    setErrorMsg('');
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = URL.createObjectURL(file);
+    setPhotoPreview(previewUrlRef.current);
+    setPhoto(file);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+
     const cleanTitle = title.trim();
-    if (!cleanTitle) return;
+    const cleanDesc = description.trim();
 
-    const numericBudget = Number(String(budget).replace(/\D/g, '')) || 0;
-    const isJasa = needKind === 'jasa';
+    if (!cleanTitle || !category || numericBudget < 1 || !cleanDesc) {
+      setErrorMsg('Lengkapi judul, kategori, harga, dan deskripsi.');
+      return;
+    }
+    if (numericBudget > MAX_PRICE) {
+      setErrorMsg('Anggaran terlalu besar.');
+      return;
+    }
+    if (!deadline) {
+      setErrorMsg('Tentukan tenggat waktu.');
+      return;
+    }
+    if (deadline < today) {
+      setErrorMsg('Tenggat waktu tidak boleh sebelum hari ini.');
+      return;
+    }
+    if (isService && (!serviceType.trim() || !duration.trim() || !neededAt)) {
+      setErrorMsg('Lengkapi jenis jasa, durasi, dan tanggal dibutuhkan.');
+      return;
+    }
 
-    const extraServiceInfo = isJasa
-      ? [
-          serviceType.trim() ? `Jenis jasa: ${serviceType.trim()}` : '',
-          jobDuration.trim() ? `Durasi: ${jobDuration.trim()}` : '',
-          neededAt ? `Waktu dibutuhkan: ${neededAt}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : '';
+    const deadlineIso = dateToApiDeadline(deadline);
+    const neededIso = isService ? dateToApiNoon(neededAt) : null;
+    if (!deadlineIso || (isService && !neededIso)) {
+      setErrorMsg('Tanggal tidak valid. Pilih tanggal dari kalender.');
+      return;
+    }
 
-    const combinedDescription = [description.trim(), extraServiceInfo]
-      .filter(Boolean)
-      .join(' — ');
-
-    const newNeed = {
-      id: `need-${Date.now()}`,
-      type: isJasa ? 'Jasa' : 'Barang',
+    setSubmitting(true);
+    setErrorMsg('');
+    const result = await onPublish?.({
       title: cleanTitle,
+      type: needKind,
       category,
-      serviceType: isJasa ? serviceType.trim() : '',
-      jobDuration: isJasa ? jobDuration.trim() : '',
-      neededAt: isJasa ? neededAt : '',
-      requester: 'Andi Pratama',
-      major: 'S1 Universitas Andalas',
       budget: numericBudget,
-      deadline: formatDateDisplay(deadline),
-      offersCount: 0,
-      urgent: false,
-      description:
-        combinedDescription ||
-        (isJasa
-          ? 'Membutuhkan bantuan jasa mahasiswa Unand.'
-          : 'Mencari barang sesuai spesifikasi.'),
-      image: imagePreview || undefined,
-      fileName: fileName || undefined,
-    };
-
-    onPublish?.(newNeed);
+      deadline: deadlineIso,
+      description: cleanDesc,
+      serviceType: isService ? serviceType.trim() : '',
+      duration: isService ? duration.trim() : '',
+      neededAt: neededIso,
+      photo,
+    });
+    // Bila berhasil, App membuka halaman Need It dan form ini ditutup.
+    if (result && result.ok === false) {
+      setErrorMsg(result.message || 'Kebutuhan belum bisa dipublikasikan. Coba lagi.');
+      setSubmitting(false);
+    }
   };
-
-  const activeCategories =
-    needKind === 'barang' ? BARANG_CATEGORIES : JASA_CATEGORIES;
 
   return (
-    <div
-      onClick={onCancel}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="my-auto w-full max-w-lg rounded-2xl border border-[#d6e4da] bg-white p-5 font-sans text-[#111827] shadow-2xl sm:p-6"
-      >
-        <h2 className="text-base font-extrabold tracking-tight text-[#111827] sm:text-lg">
-          Form Iklan NEED
-        </h2>
-
-        {/* Toggle Tab: Membutuhkan barang | Membutuhkan jasa */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleSwitchKind('barang')}
-            className={`h-9 rounded-xl border text-xs font-bold transition ${
-              needKind === 'barang'
-                ? 'border-[#15803d] bg-[#f4fbf6] text-[#15803d]'
-                : 'border-[#cbd5e1] bg-white text-[#1f2937] hover:bg-[#f9fafb]'
-            }`}
-          >
-            Membutuhkan barang
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSwitchKind('jasa')}
-            className={`h-9 rounded-xl border text-xs font-bold transition ${
-              needKind === 'jasa'
-                ? 'border-[#15803d] bg-[#f4fbf6] text-[#15803d]'
-                : 'border-[#cbd5e1] bg-white text-[#1f2937] hover:bg-[#f9fafb]'
-            }`}
-          >
-            Membutuhkan jasa
-          </button>
+    <div className="min-h-[calc(100vh-3.5rem)] bg-[#eef8f1] px-4 py-7 font-sans text-[#111827] sm:px-6">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[#d6e4da] bg-white p-6 shadow-sm sm:p-8">
+        <div className="border-b border-[#eef3ef] pb-4">
+          <h1 className="text-lg font-extrabold tracking-tight text-[#111827]">Form Iklan NEED</h1>
+          <p className="mt-1 text-xs text-[#4b5563]">
+            Jelaskan apa yang kamu cari. Anggaran hanya acuan, penjual boleh menawar dengan
+            harga berapa pun.
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          {needKind === 'jasa' && (
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              { id: 'Barang', label: 'Membutuhkan Barang' },
+              { id: 'Jasa', label: 'Membutuhkan Jasa' },
+            ].map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => handleSwitchKind(option.id)}
+                className={`h-9 rounded-xl border text-xs font-bold transition ${
+                  needKind === option.id
+                    ? 'border-[#15803d] bg-[#f4fbf6] text-[#15803d] ring-1 ring-[#15803d]'
+                    : 'border-[#cbd5e1] bg-white text-[#1f2937] hover:bg-[#f9fafb]'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          {isService && (
             <div>
-              <label className="block text-xs font-bold text-[#111827]">
+              <label htmlFor="need-service-type" className="block text-xs font-bold text-[#111827]">
                 Jenis jasa
               </label>
               <input
+                id="need-service-type"
                 type="text"
+                maxLength={100}
                 value={serviceType}
-                onChange={(e) => setServiceType(e.target.value)}
-                placeholder="mis. Editing video"
-                className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] placeholder-[#6b7280] focus:border-[#15803d] focus:outline-none"
+                onChange={(e) => {
+                  setServiceType(e.target.value);
+                  clearError();
+                }}
+                placeholder="Contoh: Editing Video"
+                className={`${inputClass} h-10`}
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-[#111827]">
+            <label htmlFor="need-title" className="block text-xs font-bold text-[#111827]">
               Judul kebutuhan
             </label>
             <input
+              id="need-title"
               type="text"
-              required
+              maxLength={150}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                clearError();
+              }}
               placeholder={
-                needKind === 'barang'
-                  ? 'Contoh: Printer Bekas (Canon G2010)'
-                  : 'Contoh: Editor Video untuk Vlog Wisuda'
+                isService
+                  ? 'Contoh: Editor Video untuk Vlog Wisuda'
+                  : 'Contoh: Printer Bekas (Canon G2010)'
               }
-              className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] placeholder-[#6b7280] focus:border-[#15803d] focus:outline-none"
+              className={`${inputClass} h-10`}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#111827]">
+            <label htmlFor="need-category" className="block text-xs font-bold text-[#111827]">
               Kategori
             </label>
             <select
+              id="need-category"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] focus:border-[#15803d] focus:outline-none"
+              onChange={(e) => {
+                setCategory(e.target.value);
+                clearError();
+              }}
+              className={`${inputClass} h-10`}
             >
-              {activeCategories.map((cat) => (
+              <option value="">
+                {isService ? 'Pilih kategori jasa' : 'Pilih kategori barang'}
+              </option>
+              {categoryOptions.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
@@ -223,126 +222,160 @@ export function PostNeedPage({ onCancel, onPublish }) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#111827]">
+            <label htmlFor="need-budget" className="block text-xs font-bold text-[#111827]">
               Anggaran acuan / harga maksimum (Rp)
             </label>
             <input
+              id="need-budget"
               type="text"
               inputMode="numeric"
               value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              placeholder="Contoh: 800000"
-              className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] placeholder-[#6b7280] focus:border-[#15803d] focus:outline-none"
+              onChange={(e) => {
+                setBudget(e.target.value.replace(/\D/g, ''));
+                clearError();
+              }}
+              placeholder={isService ? 'Contoh: 400000' : 'Contoh: 500000'}
+              className={`${inputClass} h-10`}
             />
+            {numericBudget > 0 && (
+              <p className="mt-1 text-[11px] font-semibold text-[#15803d]">
+                {formatRupiah(numericBudget)}
+              </p>
+            )}
           </div>
 
-          {needKind === 'barang' ? (
+          <div className={`grid grid-cols-1 gap-3 ${isService ? 'sm:grid-cols-2' : ''}`}>
             <div>
-              <label className="block text-xs font-bold text-[#111827]">
+              <label htmlFor="need-deadline" className="block text-xs font-bold text-[#111827]">
                 Tenggat waktu
               </label>
               <input
+                id="need-deadline"
                 type="date"
+                min={today}
                 value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] focus:border-[#15803d] focus:outline-none"
+                onChange={(e) => {
+                  setDeadline(e.target.value);
+                  clearError();
+                }}
+                className={`${inputClass} h-10`}
               />
             </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-[#111827]">
-                    Tenggat waktu
-                  </label>
-                  <input
-                    type="date"
-                    value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] focus:border-[#15803d] focus:outline-none"
-                  />
-                </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[#111827]">
-                    Durasi pekerjaan
-                  </label>
-                  <input
-                    type="text"
-                    value={jobDuration}
-                    onChange={(e) => setJobDuration(e.target.value)}
-                    placeholder="mis. 3 Jam"
-                    className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] placeholder-[#6b7280] focus:border-[#15803d] focus:outline-none"
-                  />
-                </div>
-              </div>
-
+            {isService && (
               <div>
-                <label className="block text-xs font-bold text-[#111827]">
-                  Tanggal atau waktu dibutuhkan
+                <label htmlFor="need-duration" className="block text-xs font-bold text-[#111827]">
+                  Durasi pekerjaan
                 </label>
                 <input
-                  type="datetime-local"
-                  value={neededAt}
-                  onChange={(e) => setNeededAt(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] focus:border-[#15803d] focus:outline-none"
+                  id="need-duration"
+                  type="text"
+                  maxLength={100}
+                  value={duration}
+                  onChange={(e) => {
+                    setDuration(e.target.value);
+                    clearError();
+                  }}
+                  placeholder="Contoh: 3 hari"
+                  className={`${inputClass} h-10`}
                 />
               </div>
-            </>
+            )}
+          </div>
+
+          {isService && (
+            <div>
+              <label htmlFor="need-needed-at" className="block text-xs font-bold text-[#111827]">
+                Tanggal dibutuhkan
+              </label>
+              <input
+                id="need-needed-at"
+                type="date"
+                min={today}
+                value={neededAt}
+                onChange={(e) => {
+                  setNeededAt(e.target.value);
+                  clearError();
+                }}
+                className={`${inputClass} h-10`}
+              />
+            </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-[#111827]">
-              {needKind === 'barang'
-                ? 'Deskripsi dan spesifikasi'
-                : 'Deskripsi pekerjaan'}
+            <label htmlFor="need-description" className="block text-xs font-bold text-[#111827]">
+              {isService ? 'Deskripsi pekerjaan' : 'Deskripsi dan spesifikasi'}
             </label>
             <textarea
-              rows={3}
+              id="need-description"
+              rows={4}
+              maxLength={5000}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                clearError();
+              }}
               placeholder={
-                needKind === 'barang'
-                  ? 'Tuliskan kondisi, merek, atau spesifikasi yang diinginkan...'
-                  : 'Tuliskan detail pekerjaan, hasil akhir yang diharapkan, atau catatan...'
+                isService
+                  ? 'Jelaskan detail pekerjaan yang dibutuhkan...'
+                  : 'Jelaskan spesifikasi barang yang dicari...'
               }
-              className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 py-2.5 text-xs font-medium text-[#111827] placeholder-[#6b7280] focus:border-[#15803d] focus:outline-none"
+              className={`${inputClass} py-2.5`}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#111827]">
+            <label htmlFor="need-photo" className="block text-xs font-bold text-[#111827]">
               Foto referensi (opsional)
             </label>
-            <div className="mt-1 flex h-10 w-full items-center gap-2.5 rounded-xl border border-[#cbd5e1] bg-white px-3">
-              <label className="cursor-pointer rounded-lg border border-[#9ca3af] bg-[#f3f4f6] px-2.5 py-1 text-[11px] font-bold text-[#111827] hover:bg-[#e5e7eb]">
-                Choose File
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-              </label>
-              <span className="truncate text-xs font-medium text-[#4b5563]">
-                {fileName || 'No file chosen'}
-              </span>
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              <input
+                id="need-photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                className="block w-full text-xs text-[#4b5563] file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-[#d1d5db] file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#111827] hover:file:bg-[#f9fafb]"
+              />
+              {photo && (
+                <span className="text-[11px] font-medium text-[#15803d]">Dipilih: {photo.name}</span>
+              )}
             </div>
+            <p className="mt-1 text-[11px] text-[#6b7280]">JPG, PNG, atau WEBP, maksimal 5 MB.</p>
+
+            {photoPreview && (
+              <div className="mt-3 overflow-hidden rounded-xl border border-[#d6e4da] bg-[#f8fcf9] p-2">
+                <img
+                  src={photoPreview}
+                  alt={title || 'Pratinjau foto'}
+                  className="h-44 w-full rounded-lg object-cover"
+                />
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          {errorMsg && (
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fef2f2] px-3 py-2 text-xs font-semibold text-[#dc2626]"
+            >
+              {errorMsg}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-[#eef3ef] pt-5">
             <button
               type="button"
-              onClick={onCancel}
+              onClick={() => onCancel?.()}
               className="rounded-xl border border-[#cbd5e1] bg-white px-4 py-2 text-xs font-bold text-[#111827] hover:bg-[#f9fafb]"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#15803d] px-4 py-2 text-xs font-bold text-white hover:bg-[#116330]"
+              disabled={submitting}
+              className="rounded-xl bg-[#15803d] px-4 py-2 text-xs font-bold text-white hover:bg-[#116330] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Publikasikan Iklan
+              {submitting ? 'Mengirim...' : 'Publikasikan Iklan'}
             </button>
           </div>
         </form>

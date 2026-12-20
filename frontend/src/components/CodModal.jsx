@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { formatRupiah } from '../data/mockData';
+import { useState } from 'react';
+import { formatRupiah, todayKey, wibToApiTime } from '../lib/format';
 
 const QUICK_LOCATIONS = [
   {
@@ -32,21 +32,21 @@ const QUICK_LOCATIONS = [
   },
 ];
 
-export function CodModal({ thread, onClose, onSubmitCod }) {
-  const [location, setLocation] = useState('Rektorat Universitas Andalas');
-  const [mapQuery, setMapQuery] = useState('Universitas Andalas Padang');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [note, setNote] = useState('');
+function tomorrowKey() {
+  const wib = new Date(Date.now() + 7 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000);
+  return wib.toISOString().slice(0, 10);
+}
 
-  useEffect(() => {
-    if (!thread) return;
-    setLocation('Rektorat Universitas Andalas');
-    setMapQuery('Universitas Andalas Padang');
-    setDate('');
-    setTime('');
-    setNote('');
-  }, [thread]);
+export function CodModal({ thread, onClose, onSubmitCod }) {
+  // Isian dimulai ulang setiap percakapan berganti (App memberi key per percakapan).
+  // Tanggal dan jam diisi besok pukul 14.00 seperti di aplikasi mobile, lalu diketik atau dipilih sendiri.
+  const [location, setLocation] = useState(QUICK_LOCATIONS[0].label);
+  const [mapQuery, setMapQuery] = useState('Universitas Andalas Padang');
+  const [date, setDate] = useState(tomorrowKey);
+  const [time, setTime] = useState('14:00');
+  const [note, setNote] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [sending, setSending] = useState(false);
 
   if (!thread) return null;
 
@@ -67,20 +67,37 @@ export function CodModal({ thread, onClose, onSubmitCod }) {
     'https://www.openstreetmap.org/export/embed.html?bbox=100.4530%2C-0.9220%2C100.4660%2C-0.9100&layer=mapnik&marker=-0.9158%2C100.4596';
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!location.trim()) return;
+    if (!location.trim()) {
+      setErrorMsg('Isi lokasi pertemuan.');
+      return;
+    }
+    if (!date || !time) {
+      setErrorMsg('Isi tanggal dan waktu pertemuan.');
+      return;
+    }
+    const scheduledAt = wibToApiTime(date, time);
+    if (!scheduledAt) {
+      setErrorMsg('Tanggal atau waktu belum valid.');
+      return;
+    }
+    if (Date.parse(scheduledAt) <= Date.now()) {
+      setErrorMsg('Jadwal harus di masa depan.');
+      return;
+    }
 
-    onSubmitCod?.({
+    setSending(true);
+    setErrorMsg('');
+    const result = await onSubmitCod?.({
       threadId: thread.id,
-      partnerName: thread.peerName || thread.partnerName,
-      itemTitle: thread.itemTitle,
-      agreedPrice: thread.agreedPrice || thread.basePrice || 0,
-      location: location.trim(),
-      date: date || 'Sesuai kesepakatan',
-      time: time || '13:00',
+      place: location.trim(),
+      scheduledAt,
       note: note.trim(),
     });
+    setSending(false);
+    if (result?.ok) onClose?.();
+    else setErrorMsg(result?.message || 'Usulan belum terkirim. Coba lagi.');
   };
 
   return (
@@ -161,7 +178,7 @@ export function CodModal({ thread, onClose, onSubmitCod }) {
         </div>
 
         {/* Form Lokasi, Tanggal, Waktu & Catatan */}
-        <form onSubmit={handleSubmit} className="mt-3 space-y-3">
+        <form onSubmit={handleSubmit} noValidate className="mt-3 space-y-3">
           <div>
             <label className="block text-xs font-bold text-[#111827]">
               Lokasi pertemuan (pilih di bawah, cari, atau ketik lokasi lain di
@@ -171,7 +188,10 @@ export function CodModal({ thread, onClose, onSubmitCod }) {
               type="text"
               required
               value={location}
-              onChange={(e) => handleLocationChange(e.target.value)}
+              onChange={(e) => {
+                handleLocationChange(e.target.value);
+                setErrorMsg('');
+              }}
               placeholder="mis. Rektorat Universitas Andalas"
               className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] placeholder-[#6b7280] focus:border-[#15803d] focus:outline-none"
             />
@@ -184,8 +204,13 @@ export function CodModal({ thread, onClose, onSubmitCod }) {
               </label>
               <input
                 type="date"
+                required
+                min={todayKey()}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setErrorMsg('');
+                }}
                 className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] focus:border-[#15803d] focus:outline-none"
               />
             </div>
@@ -196,8 +221,12 @@ export function CodModal({ thread, onClose, onSubmitCod }) {
               </label>
               <input
                 type="time"
+                required
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  setErrorMsg('');
+                }}
                 className="mt-1 h-10 w-full rounded-xl border border-[#cbd5e1] bg-white px-3.5 text-xs font-medium text-[#111827] focus:border-[#15803d] focus:outline-none"
               />
             </div>
@@ -216,6 +245,12 @@ export function CodModal({ thread, onClose, onSubmitCod }) {
             />
           </div>
 
+          {errorMsg && (
+            <p role="alert" className="text-[11px] font-semibold text-[#dc2626]">
+              {errorMsg}
+            </p>
+          )}
+
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
@@ -226,9 +261,10 @@ export function CodModal({ thread, onClose, onSubmitCod }) {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#15803d] px-4 py-2 text-xs font-bold text-white hover:bg-[#116330]"
+              disabled={sending}
+              className="rounded-xl bg-[#15803d] px-4 py-2 text-xs font-bold text-white hover:bg-[#116330] disabled:opacity-60"
             >
-              Kirim Usulan Lokasi
+              {sending ? 'Mengirim…' : 'Kirim Usulan'}
             </button>
           </div>
         </form>
