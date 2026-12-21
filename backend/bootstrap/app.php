@@ -20,7 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // API tidak mempunyai named route login. Biarkan AuthenticationException
+        // dirender sebagai JSON 401, termasuk ketika browser tidak meminta JSON.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Semua error di /api/* dijawab JSON dengan bentuk yang sama (Kontrak API Final bagian 1):

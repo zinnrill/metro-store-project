@@ -31,6 +31,7 @@ class FavoritesNotificationsTest extends TestCase
     public function test_new_endpoints_require_token(): void
     {
         $this->getJson('/api/me/favorites')->assertUnauthorized();
+        $this->getJson('/api/favorites')->assertUnauthorized();
         $this->postJson('/api/favorites', [])->assertUnauthorized();
         $this->deleteJson('/api/favorites/1')->assertUnauthorized();
         $this->getJson('/api/notifications')->assertUnauthorized();
@@ -47,13 +48,15 @@ class FavoritesNotificationsTest extends TestCase
         $this->postJson('/api/favorites', ['listing_id' => $id])->assertOk();
         $this->assertDatabaseCount('favorites', 1);
         $this->assertDatabaseHas('favorites', ['listing_id' => $id, 'user_id' => $this->buyer->id]);
-        $this->getJson('/api/me/favorites?per_page=1')->assertOk()
+        $canonical = $this->getJson('/api/me/favorites?per_page=1')->assertOk()
             ->assertJsonPath('data.0.id', $id)->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/favorites?per_page=1')->assertOk()->assertExactJson($canonical->json());
         $this->getJson('/api/me/favorites?per_page=101')->assertUnprocessable();
         $this->postJson('/api/favorites', ['listing_id' => 999999])->assertNotFound();
         $this->postJson('/api/favorites', ['listing_id' => -1])->assertUnprocessable();
         Sanctum::actingAs($this->other);
         $this->getJson('/api/me/favorites')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/favorites')->assertOk()->assertJsonCount(0, 'data');
         $this->deleteJson('/api/favorites/'.$id)->assertNoContent();
         $this->assertDatabaseCount('favorites', 1);
         Sanctum::actingAs($this->owner);
@@ -82,6 +85,7 @@ class FavoritesNotificationsTest extends TestCase
         $this->buyer->save();
         Sanctum::actingAs($this->buyer);
         $this->getJson('/api/me/favorites')->assertForbidden();
+        $this->getJson('/api/favorites')->assertForbidden();
         $this->getJson('/api/notifications')->assertForbidden();
         $this->patchJson('/api/notifications/read-all')->assertForbidden();
     }

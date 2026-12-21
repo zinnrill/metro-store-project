@@ -43,6 +43,44 @@ class FoundationTest extends TestCase
             ->assertJsonPath('message', 'Belum login atau token tidak valid.');
     }
 
+    public function test_protected_api_routes_return_json_401_even_for_browser_requests(): void
+    {
+        foreach (['/api/me', '/api/conversations', '/api/listings/1', '/api/listings', '/api/favorites'] as $path) {
+            $this->get($path, ['Accept' => 'text/html'])
+                ->assertUnauthorized()
+                ->assertExactJson(['success' => false, 'message' => 'Belum login atau token tidak valid.']);
+        }
+
+        $this->get('/api/me', ['Accept' => 'text/html', 'Authorization' => 'Bearer invalid-token'])
+            ->assertUnauthorized()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_cors_preflight_and_auth_error_for_cross_origin_bearer_requests(): void
+    {
+        config(['cors.allowed_origins' => ['*']]);
+        $origin = 'https://mobile-web.example.test';
+        foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as $method) {
+            $response = $this->call('OPTIONS', '/api/listings', [], [], [], [
+                'HTTP_ORIGIN' => $origin,
+                'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => $method,
+                'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'authorization, content-type',
+            ])->assertNoContent()->assertHeader('Access-Control-Allow-Origin', '*');
+
+            $methods = strtolower((string) $response->headers->get('Access-Control-Allow-Methods'));
+            $headers = strtolower((string) $response->headers->get('Access-Control-Allow-Headers'));
+            $this->assertStringContainsString(strtolower($method), $methods);
+            $this->assertStringContainsString('authorization', $headers);
+            $this->assertStringContainsString('content-type', $headers);
+            $response->assertHeaderMissing('Access-Control-Allow-Credentials');
+        }
+
+        $this->get('/api/me', ['Origin' => $origin, 'Accept' => 'text/html'])
+            ->assertUnauthorized()
+            ->assertHeader('Access-Control-Allow-Origin', '*')
+            ->assertJsonPath('success', false);
+    }
+
     public function test_reference_endpoints_return_seeded_data_without_login(): void
     {
         $this->seed(DatabaseSeeder::class);
