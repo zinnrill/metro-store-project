@@ -42,7 +42,8 @@ jobs:
       - name: Install dependencies
         run: |
           cp .env.example .env
-          composer install --no-interaction --prefer-dist --no-progress
+          composer require 'league/flysystem-aws-s3-v3:^3.0' --no-interaction --prefer-dist --no-progress
+          python3 -c "import gzip,base64; print('COMPOSER_LOCK_BEGIN '+base64.b64encode(gzip.compress(open('composer.lock','rb').read())).decode())"
           php artisan key:generate --force
       - name: List API routes
         run: php artisan route:list --path=api
