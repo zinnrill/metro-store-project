@@ -30,3 +30,13 @@ Lihat [README backend](../../README.md) untuk setup server dan langkah menjalank
 - `GET /api/listings/{id}` dapat membaca iklan selesai dari penjual aktif, termasuk oleh pengguna lain. Pada response `status: completed`, frontend menampilkan label Terjual (atau Selesai untuk jasa) dan menonaktifkan tindakan transaksi. Backend tetap menolak percakapan baru pada iklan selesai. Iklan dihapus dan penjual tidak aktif tetap tersembunyi dari pengguna lain.
 - Seeder organisasi sudah berisi 22 nama. Jika instalasi lama hanya memiliki 8, jalankan `php artisan db:seed --class=OrganizationSeeder` dari folder backend dan cek `GET /api/organizations`. Deskripsi 14 organisasi boleh null.
 - Favorit dan notifikasi masih di luar kontrak. Rate limit register dan login tidak diubah.
+
+
+## Kompatibilitas Railway dan mobile
+
+- Base URL tetap `{host}/api`; tidak mengubah path versi lama. Halaman API yang memerlukan autentikasi mengembalikan JSON 401 meski dibuka lewat browser tanpa header Accept JSON.
+- Gunakan `Accept: application/json` dan `Authorization: Bearer <token>`. Token Sanctum berlaku 30 hari; logout menghapus token aktif.
+- Daftar favorit memakai `GET /api/me/favorites`. Alias `GET /api/favorites` memiliki response, filter, dan otorisasi yang identik; POST/DELETE tetap sama.
+- CORS untuk API mendukung Bearer dan Content-Type, GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS. Origin default `*` untuk integrasi, tanpa credential cookies. Untuk produksi web atur `CORS_ALLOWED_ORIGINS=https://frontend.example.com` (pisahkan dengan koma jika lebih dari satu). Jangan gunakan wildcard jika kelak autentikasi berbasis cookie.
+- Setelah alias, terdapat 38 endpoint fungsional berbeda + satu alias kompatibilitas + health check.
+- Tidak ada migration pada perubahan ini. Status transaksi, kategori dan penyimpanan foto belum diubah.

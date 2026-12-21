@@ -6,7 +6,7 @@ Branch terpisah; di luar 32 endpoint kontrak final yang ada. Total usulan: 38 en
 
 | Method | Path | Body / query | Respons |
 |---|---|---|---|
-| GET | /me/favorites | page, per_page (default 20, max 100) | 200; data array ListingResource, meta pagination |
+| GET | /me/favorites (atau /favorites sebagai alias) | page, per_page (default 20, max 100) | 200; data array ListingResource, meta pagination |
 | POST | /favorites | {"listing_id": 12} | 201 jika baru, 200 jika sudah ada; data {"listing_id":12,"is_favorite":true} |
 | DELETE | /favorites/12 | — | 204, idempotent |
 
